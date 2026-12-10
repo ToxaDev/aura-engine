@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The Discovery and Organizer slides' live window (index.html): the app's
+     Library window on one of its pages, over a player and a library of its
+     own (demo/lib230.js). ?tool=discovery | organizer. Addresses are the
+     site's, as on the landing page. -->
+<base href="../">
+<meta name="robots" content="noindex">
+<title>AuraEngine — Library (live demo)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050912; }
+  #win { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #050912; opacity: 0; transition: opacity .5s ease; }
+  #win.on { opacity: 1; }
+  #say { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 8px); padding: 8px 14px; border-radius: 9px;
+    background: rgba(8, 14, 28, .94); border: 1px solid rgba(120, 170, 255, .28); color: #dbe7ff; font: 500 13px/1.3 system-ui, sans-serif;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; white-space: nowrap; }
+  #say.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<iframe id="win" title="AuraEngine — the Library window (live demo)"></iframe>
+<div id="say" role="status" aria-live="polite"></div>
+<script type="module" src="demo/lib230.js?v=230-1"></script>
+</body>
+</html>

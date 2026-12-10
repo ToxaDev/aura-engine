@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soundstage — move a song's instruments on a stage, live | AuraEngine</title>
+<meta name="description" content="Soundstage in AuraEngine takes the playing track apart into its instruments (vocals, drums and the drum kit's pieces, bass, guitar, piano) and lets you place each one on a stage while you listen. Mono records become stereo, stereo records can be rearranged, every track keeps its scene. Free, on Windows, Linux and macOS.">
+<link rel="canonical" href="https://aura-engine.app/soundstage.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AuraEngine">
+<meta property="og:title" content="Soundstage — a song's instruments on a new stage, live">
+<meta property="og:description" content="Take a track apart into its instruments and move them while it plays: mono to stereo, a stereo mix rearranged, a room and an echo behind. Free in the AuraEngine player.">
+<meta property="og:url" content="https://aura-engine.app/soundstage.html">
+<meta property="og:image" content="https://aura-engine.app/media/shot-lib-soundstage.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Soundstage — a song's instruments on a new stage, live">
+<meta name="twitter:description" content="Mono records made stereo, stereo mixes rearranged, live while the track plays. Free in AuraEngine for Windows, Linux and macOS.">
+<meta name="twitter:image" content="https://aura-engine.app/media/shot-lib-soundstage.webp">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64">
+<link rel="icon" type="image/png" sizes="256x256" href="media/aura-icon.png">
+<link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+<meta name="theme-color" content="#02050c">
+<meta name="color-scheme" content="dark">
+<style>
+  :root {
+    --bg: #02050c; --panel: rgba(12, 22, 42, .62); --panel-solid: #0a1426;
+    --line: rgba(56, 189, 248, .16); --line-2: rgba(56, 189, 248, .32);
+    --text: #e6f1ff; --body: #c9d6ea; --dim: #94a3b8; --faint: #5b6b86;
+    --sky: #38bdf8; --cyan: #67e8f9; --violet: #a78bfa;
+    --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "SF Mono", monospace;
+    --sans: "SF Pro Display", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    --top: 56px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: calc(var(--top) + 16px); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--body); font: 16.5px/1.68 var(--sans); }
+  a { color: var(--sky); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: .88em; background: rgba(56,189,248,.08); border: 1px solid var(--line);
+    border-radius: 5px; padding: .05em .35em; color: var(--text); overflow-wrap: anywhere; }
+  strong { color: var(--text); font-weight: 600; }
+  img { max-width: 100%; height: auto; }
+  .topbar { position: sticky; top: 0; z-index: 20; height: var(--top); display: flex; align-items: center; gap: 18px;
+    padding: 0 16px; background: rgba(2,5,12,.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; white-space: nowrap; }
+  .brand img { width: 26px; height: 26px; }
+  .topbar nav { margin-left: auto; display: flex; gap: 16px; font-size: .92em; overflow-x: auto; }
+  .topbar nav a { color: var(--dim); white-space: nowrap; }
+  .topbar nav a.dl { color: var(--sky); }
+  @media (max-width: 480px) { .topbar { gap: 12px; } .topbar nav { gap: 12px; font-size: .86em; } .topbar nav a.home { display: none; } }
+  main { max-width: 820px; margin: 0 auto; padding: 36px 16px 80px; }
+  .meta { font: 600 .78em/1 var(--mono); letter-spacing: .12em; color: var(--sky); margin-bottom: 12px; }
+  h1 { color: var(--text); font-size: clamp(30px, 6vw, 46px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -.5px; }
+  h2 { color: var(--text); font-size: 1.5em; line-height: 1.3; margin: 46px 0 12px; padding-top: 26px; border-top: 1px solid var(--line); }
+  h3 { color: var(--text); font-size: 1.12em; margin: 26px 0 8px; }
+  .lead { font-size: 1.14em; color: var(--text); }
+  ul, ol { padding-left: 1.3em; }
+  li { margin: 5px 0; }
+  .shots { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; margin: 26px 0; }
+  .shots img { display: block; width: 100%; height: auto; }
+  /* the shots in symbolic device bodies: a dark bezel with a camera dot centred in its top */
+  .sdev { --bz: 11px; flex: none; max-width: 100%; overflow: hidden; border: var(--bz) solid transparent; border-radius: 22px;
+    background:
+      linear-gradient(#050b18, #050b18) padding-box,
+      radial-gradient(circle at 50% calc(var(--bz) / 2), rgba(103,232,249,.6) 0 .7px, #060c18 1.1px 2.2px,
+        rgba(120,170,255,.3) 2.7px, rgba(120,170,255,0) 3.5px) border-box,
+      linear-gradient(155deg, #1d2b46 0%, #0b1322 34%, #0d1628 68%, #1a2741 100%) border-box;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(120,170,255,.26), 0 0 0 2px rgba(2,6,14,.9), 0 0 40px rgba(56,189,248,.1); }
+  .sdev.tab { width: 566px; }
+  .sdev.phone { --bz: 13px; width: 194px; border-width: 13px 7px 11px; border-radius: 26px; }
+  .dl-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line-2);
+    background: var(--panel); color: var(--text); font-weight: 600; }
+  .btn:hover { text-decoration: none; border-color: var(--sky); }
+  .tbl { overflow-x: auto; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .92em; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--text); background: rgba(56,189,248,.06); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 10px 0; background: var(--panel); }
+  summary { color: var(--text); font-weight: 600; cursor: pointer; }
+  footer { border-top: 1px solid var(--line); color: var(--faint); font-size: .86em; padding: 22px 16px 40px; text-align: center; }
+  footer a { color: var(--dim); margin: 0 8px; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Soundstage: a song's instruments on a new stage, live",
+  "description": "How AuraEngine's Soundstage takes a track apart into its instruments, places them on a stage, and plays the scene live on top of the FIR upsampler: mono to stereo, stereo rearranged, every track keeping its scene.",
+  "url": "https://aura-engine.app/soundstage.html",
+  "image": "https://aura-engine.app/media/shot-lib-soundstage.webp",
+  "datePublished": "2026-12-05",
+  "dateModified": "2026-12-05",
+  "author": { "@type": "Person", "name": "ToxaDev", "url": "https://github.com/ToxaDev" },
+  "about": { "@type": "SoftwareApplication", "name": "AuraEngine", "url": "https://aura-engine.app/", "applicationCategory": "MultimediaApplication", "operatingSystem": "Windows 10, Windows 11, Linux (x86_64), macOS (Apple Silicon)", "softwareVersion": "2.3.1", "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" } }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "What is Soundstage in AuraEngine?",
+     "acceptedAnswer": {"@type": "Answer", "text": "A page of AuraEngine's Library window that takes the playing track apart into its instruments (vocals, drums, bass, guitar, piano, other and the residual; with a graphics card also the drum kit's seven pieces) and puts each one on a stage. You move them while the track plays and hear the change about half a second later."}},
+    {"@type": "Question", "name": "Can it turn a mono record into stereo?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. A mono record's instruments start in the middle; the styles or your own moves place them left and right, near and far, with a room and an echo behind. The Mono check shows what would be lost on one speaker."}},
+    {"@type": "Question", "name": "Does it change the sound when I leave everything in place?",
+     "acceptedAnswer": {"@type": "Answer", "text": "No. What plays is the track itself plus the difference the scene makes. A scene left as the record has it makes no difference, and the track plays sample for sample as it is."}},
+    {"@type": "Question", "name": "Does it need a graphics card?",
+     "acceptedAnswer": {"@type": "Answer", "text": "The separation takes about a minute per song on a graphics card through DirectML (Windows); without one, and always on Linux and macOS, it runs on the CPU and takes a few minutes. Splitting the drums into a kit needs the graphics card. Playing the scene needs no graphics card."}},
+    {"@type": "Question", "name": "Is Soundstage free?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is part of the free AuraEngine player. It runs on Windows, Linux (x86_64) and macOS (Apple Silicon) and needs the free instruments pack, the same one the Visualizer uses."}}
+  ]
+}
+</script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><img src="media/aura-icon-64.png" alt="" width="26" height="26">AuraEngine</a>
+  <nav>
+    <a class="home" href="./">Home</a>
+    <a href="docs.html#soundstage">Docs</a>
+    <a href="https://github.com/ToxaDev/aura-engine">GitHub</a>
+    <a class="dl" href="./#download">Download</a>
+  </nav>
+</header>
+
+<main>
+  <div class="meta">SOUNDSTAGE · NEW IN 2.2 · WINDOWS · LINUX · MACOS · FREE</div>
+  <h1>Soundstage: a song&rsquo;s instruments on a new stage, live</h1>
+  <p class="lead">Soundstage takes the track that plays apart into its instruments and puts each one on a stage in front
+    of you. Drag the voice nearer, the guitar to the left, the piano further back &mdash; and hear it as the track goes on.
+    A mono record becomes stereo. A stereo record shows where the mix put every instrument, and each one can be moved
+    from there.</p>
+  <p>It is a page of the <a href="docs.html#library-window">Library window</a> in the free
+    <a href="./">AuraEngine</a> player: <strong>Library &rarr; Soundstage</strong>, above Visualizer.</p>
+
+  <figure style="margin:26px 0"><img src="media/shot-lib-soundstage.webp" width="1600" height="1443" alt="The Soundstage page in AuraEngine's Library window: a track's instruments as glowing objects on a stage, the drum kit opened into its pieces, the list of instruments with meters, the chosen instrument's settings, and the room, echo and stage controls under it">
+    <figcaption style="color:var(--dim);font-size:.9em">Soundstage on a playing track: every instrument where you put it, the drum kit opened into its pieces.</figcaption></figure>
+
+  <h2 id="what">What it does</h2>
+  <ul>
+    <li><strong>Takes the track apart.</strong> Vocals, drums, bass, guitar, piano, other, and the residual &mdash;
+      whatever the separation gave to no instrument, so nothing is lost. With a graphics card (Windows) the drums open further
+      into the kit: kick, snare, toms, hi-hat, ride, crash and the rest.</li>
+    <li><strong>Puts each instrument on a stage.</strong> Left to right is where it stands; up the stage is how far away
+      it is &mdash; quieter, darker and with more of the room, the way a listener judges distance.</li>
+    <li><strong>Plays live.</strong> Every move is heard about half a second later, while the track goes on. Switching
+      the scene on or off needs no restart and does not cut the sound.</li>
+    <li><strong>Keeps it.</strong> Every track remembers its scene and plays it again whenever it comes up. A
+      conversion made with the scene on carries it in the file.</li>
+  </ul>
+
+  <h2 id="controls">The controls</h2>
+  <p><strong>Drag</strong> an instrument to place it, <strong>wheel</strong> over it for its width,
+    <strong>Shift + wheel</strong> for a stereo instrument&rsquo;s own image, <strong>double-click</strong> to bring it to
+    the middle. The list beside the stage has every instrument with a live meter, <strong>M</strong>ute and
+    <strong>S</strong>olo; the chosen one has its settings below:</p>
+  <div class="tbl"><table>
+    <tr><th>Place</th><td>Position, Distance, Width, and for a stereo record its Own image</td></tr>
+    <tr><th>Sound</th><td>Volume (&minus;24 to +6 dB), Low cut, Micro-delay (the far ear a fraction of a millisecond later, as a head hears it)</td></tr>
+    <tr><th>Sends</th><td>Room and Echo</td></tr>
+    <tr><th>The whole scene</th><td>Room (size, pre-delay, darkness, level), Echo (time from the tempo, repeats, level), Stage (depth, output)</td></tr>
+  </table></div>
+  <p><strong>Styles</strong> place everything from the track&rsquo;s own measures as a starting point: <em>As recorded</em>,
+    <em>Modern</em> (the voice near and in the middle, the band on both sides, a room behind), <em>Early stereo</em>
+    (parts thrown hard to the sides, as the first stereo records did), <em>Live</em> (a band on a stage, more depth and
+    room) and <em>Gentle</em> (a little width and air only). <strong>Original</strong> (key A) plays the record as it is,
+    <strong>Mono</strong> (key M) folds the scene to one channel to check the width, and <strong>Mirror</strong> swaps
+    left and right.</p>
+
+  <h2 id="mono">Mono records made stereo</h2>
+  <p>A record from before stereo, or a mono transfer, has every instrument in the middle. Soundstage gives each one a
+    place: the voice near and centred, the bass dry and centred, the drums a step back, guitar and piano to the sides
+    where their sound overlaps least, a room behind sized from the tempo. The Mono check keeps it honest: whatever
+    cancels when folded back to one channel is shown at once.</p>
+
+  <h2 id="stereo">Stereo records rearranged</h2>
+  <p>In a stereo record every instrument starts exactly where the mix put it, with its own width &mdash; a scene left
+    as it came is the record itself. A faint ring marks the original place once you move something. A moved instrument
+    is turned to its new place as a whole, its power kept, so a wide piano stays wide and a hard-panned guitar can be
+    brought in.</p>
+
+  <h2 id="how">How it sounds the same until you move something</h2>
+  <p>Soundstage never swaps your record for a remix of its stems. What plays is the <strong>track itself plus the
+    difference the scene makes</strong>. Leave everything in place and the difference is zero: the track plays sample
+    for sample as it is. Above 22&nbsp;kHz a hi-res file keeps its own content, and everything the player does &mdash;
+    the long FIR filter, Hybrid-Phase, DSD output &mdash; goes on as before: the scene is added after the rack&rsquo;s
+    filter, in blocks of about 6&nbsp;ms.</p>
+  <p>The full description, with the signal chain of each instrument and how the automatic placement scores its
+    choices, is in <a href="https://github.com/ToxaDev/aura-engine/blob/master/docs/25-soundstage.md">docs/25 &mdash;
+    Soundstage</a> and in the <a href="docs.html#soundstage">documentation</a>.</p>
+
+  <h2 id="start">Getting started</h2>
+  <ol>
+    <li><a href="./#download">Download AuraEngine</a> 2.2.0 or later and open the <strong>Library</strong> window
+      (<code>Ctrl+L</code>).</li>
+    <li>Install the instruments pack once: <strong>Library &rarr; Visualizer &rarr; Instruments</strong>.</li>
+    <li>Play a track and open <strong>Soundstage</strong>. The first time it is taken apart &mdash; about a minute on a
+      graphics card, a few minutes on the CPU &mdash; while it keeps playing as it is.</li>
+    <li>Switch <strong>STAGE</strong> on, pick a style, and move what you like. <strong>STAGE</strong> shines among the
+      player&rsquo;s badges while the scene plays.</li>
+  </ol>
+
+  <h2 id="faq">Questions</h2>
+  <details><summary>Does it change my music files?</summary>
+    <p>No. The scene lives in the app. Only a conversion made with the scene on carries it, as a new file tagged
+      <code>AURA_STAGE</code>.</p></details>
+  <details><summary>Is the separation perfect?</summary>
+    <p>No separation is. Instruments that share frequencies bleed into each other a little, and a far-moved instrument
+      can leave a faint trace where it was. The residual keeps whatever was not assigned, so nothing is lost. Small moves
+      and the <em>Gentle</em> style sound the most natural.</p></details>
+  <details><summary>Does it need a graphics card?</summary>
+    <p>For speed, yes: about a minute per song on a graphics card (DirectML, Windows). Without one, and always on Linux and
+      macOS, the separation runs on the CPU and takes a few minutes, and the drums stay one instrument. Playing the scene needs no graphics card.</p></details>
+  <details><summary>Speakers or headphones?</summary>
+    <p>Both. On speakers, Crosstalk Cancel after it widens the stage further; on headphones the micro-delay gives each
+      place a sharper edge.</p></details>
+  <details><summary>Is it free?</summary>
+    <p>Yes, like the rest of AuraEngine, for personal use. Soundstage runs where the instruments pack has a build: Windows, Linux (x86_64) and macOS (Apple Silicon). On Linux and macOS it runs on the CPU, and the drums stay one instrument.</p></details>
+</main>
+
+<footer>
+  &copy; ToxaDev · AuraEngine ·
+  <a href="./">Home</a><a href="docs.html">Documentation</a><a href="streamer.html">Aura Streamer</a><a href="privacy.html">Privacy</a><a href="https://github.com/ToxaDev/aura-engine">GitHub</a>
+</footer>
+</body>
+</html>

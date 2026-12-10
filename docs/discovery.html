@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Discovery — the world's charts, your library, and Soulseek | AuraEngine</title>
+<meta name="description" content="Discovery in AuraEngine shows the world's chart, a country's music, a genre's popular tracks and an artist's top songs from ListenBrainz and MusicBrainz, marks what is already in your library and plays it, and fetches a missing track from Soulseek in the best quality a peer sends. Free, on Windows, Linux and macOS.">
+<link rel="canonical" href="https://aura-engine.app/discovery.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AuraEngine">
+<meta property="og:title" content="Discovery — find the music you do not have yet">
+<meta property="og:description" content="The world's charts from open data, your own files marked and played at once, a missing track fetched from Soulseek into your library. Free in the AuraEngine player.">
+<meta property="og:url" content="https://aura-engine.app/discovery.html">
+<meta property="og:image" content="https://aura-engine.app/media/shot-lib-discovery-genre-1600.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Discovery — find the music you do not have yet">
+<meta name="twitter:description" content="The world's charts from open data, your own files marked and played at once, a missing track fetched from Soulseek into your library. Free in the AuraEngine player.">
+<meta name="twitter:image" content="https://aura-engine.app/media/shot-lib-discovery-genre-1600.webp">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64">
+<link rel="icon" type="image/png" sizes="256x256" href="media/aura-icon.png">
+<link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+<meta name="theme-color" content="#02050c">
+<meta name="color-scheme" content="dark">
+<style>
+  :root {
+    --bg: #02050c; --panel: rgba(12, 22, 42, .62); --panel-solid: #0a1426;
+    --line: rgba(56, 189, 248, .16); --line-2: rgba(56, 189, 248, .32);
+    --text: #e6f1ff; --body: #c9d6ea; --dim: #94a3b8; --faint: #5b6b86;
+    --sky: #38bdf8; --cyan: #67e8f9; --violet: #a78bfa;
+    --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "SF Mono", monospace;
+    --sans: "SF Pro Display", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    --top: 56px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: calc(var(--top) + 16px); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--body); font: 16.5px/1.68 var(--sans); }
+  a { color: var(--sky); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: .88em; background: rgba(56,189,248,.08); border: 1px solid var(--line);
+    border-radius: 5px; padding: .05em .35em; color: var(--text); overflow-wrap: anywhere; }
+  strong { color: var(--text); font-weight: 600; }
+  img { max-width: 100%; height: auto; }
+  .topbar { position: sticky; top: 0; z-index: 20; height: var(--top); display: flex; align-items: center; gap: 18px;
+    padding: 0 16px; background: rgba(2,5,12,.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; white-space: nowrap; }
+  .brand img { width: 26px; height: 26px; }
+  .topbar nav { margin-left: auto; display: flex; gap: 16px; font-size: .92em; overflow-x: auto; }
+  .topbar nav a { color: var(--dim); white-space: nowrap; }
+  .topbar nav a.dl { color: var(--sky); }
+  @media (max-width: 480px) { .topbar { gap: 12px; } .topbar nav { gap: 12px; font-size: .86em; } .topbar nav a.home { display: none; } }
+  main { max-width: 820px; margin: 0 auto; padding: 36px 16px 80px; }
+  .meta { font: 600 .78em/1 var(--mono); letter-spacing: .12em; color: var(--sky); margin-bottom: 12px; }
+  h1 { color: var(--text); font-size: clamp(30px, 6vw, 46px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -.5px; }
+  h2 { color: var(--text); font-size: 1.5em; line-height: 1.3; margin: 46px 0 12px; padding-top: 26px; border-top: 1px solid var(--line); }
+  h3 { color: var(--text); font-size: 1.12em; margin: 26px 0 8px; }
+  .lead { font-size: 1.14em; color: var(--text); }
+  ul, ol { padding-left: 1.3em; }
+  li { margin: 5px 0; }
+  .shots { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; margin: 26px 0; }
+  .shots img { display: block; width: 100%; height: auto; }
+  /* the shots in symbolic device bodies: a dark bezel with a camera dot centred in its top */
+  .sdev { --bz: 11px; flex: none; max-width: 100%; overflow: hidden; border: var(--bz) solid transparent; border-radius: 22px;
+    background:
+      linear-gradient(#050b18, #050b18) padding-box,
+      radial-gradient(circle at 50% calc(var(--bz) / 2), rgba(103,232,249,.6) 0 .7px, #060c18 1.1px 2.2px,
+        rgba(120,170,255,.3) 2.7px, rgba(120,170,255,0) 3.5px) border-box,
+      linear-gradient(155deg, #1d2b46 0%, #0b1322 34%, #0d1628 68%, #1a2741 100%) border-box;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(120,170,255,.26), 0 0 0 2px rgba(2,6,14,.9), 0 0 40px rgba(56,189,248,.1); }
+  .sdev.tab { width: 566px; }
+  .sdev.phone { --bz: 13px; width: 194px; border-width: 13px 7px 11px; border-radius: 26px; }
+  .dl-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line-2);
+    background: var(--panel); color: var(--text); font-weight: 600; }
+  .btn:hover { text-decoration: none; border-color: var(--sky); }
+  .tbl { overflow-x: auto; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .92em; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--text); background: rgba(56,189,248,.06); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 10px 0; background: var(--panel); }
+  summary { color: var(--text); font-weight: 600; cursor: pointer; }
+  footer { border-top: 1px solid var(--line); color: var(--faint); font-size: .86em; padding: 22px 16px 40px; text-align: center; }
+  footer a { color: var(--dim); margin: 0 8px; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Discovery: find the music you do not have yet",
+  "description": "Discovery in AuraEngine shows the world's chart, a country's music, a genre's popular tracks and an artist's top songs from ListenBrainz and MusicBrainz, marks what is already in your library and plays it, and fetches a missing track from Soulseek in the best quality a peer sends. Free, on Windows, Linux and macOS.",
+  "url": "https://aura-engine.app/discovery.html",
+  "image": "https://aura-engine.app/media/shot-lib-discovery-genre-1600.webp",
+  "datePublished": "2026-12-10",
+  "dateModified": "2026-12-10",
+  "author": {
+    "@type": "Person",
+    "name": "ToxaDev",
+    "url": "https://github.com/ToxaDev"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "AuraEngine",
+    "url": "https://aura-engine.app/",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Windows 10, Windows 11, Linux (x86_64), macOS (Apple Silicon)",
+    "softwareVersion": "2.3.1",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is Discovery in AuraEngine?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The first page of AuraEngine's Library window: the world's chart, a country's music, a genre's popular tracks, search and artist pages from ListenBrainz and MusicBrainz, with every track already in your library marked and played from your own file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can it download a track I do not have?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, if you connect Soulseek: it searches the peer-to-peer network, picks the best-quality copy a peer will send (standard sample rates from 44.1 kHz up), files it into your music folder as Artist / Album / Title with the cover, and plays it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Discovery need an account?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Browsing needs none: ListenBrainz and MusicBrainz are asked anonymously. Only the Soulseek part needs a free Soulseek account, made for you or your own."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Who is responsible for what I download?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "You are. AuraEngine is a player and a client; it hosts and distributes no music, does not check rights, and starts no download without your click. Use it only for music you are allowed to copy and share."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><img src="media/aura-icon-64.png" alt="" width="26" height="26">AuraEngine</a>
+  <nav>
+    <a class="home" href="./">Home</a>
+    <a href="docs.html#discovery">Docs</a>
+    <a href="https://github.com/ToxaDev/aura-engine">GitHub</a>
+    <a class="dl" href="./#download">Download</a>
+  </nav>
+</header>
+
+<main>
+  <div class="meta">DISCOVERY · NEW IN 2.3 · WINDOWS · LINUX · MACOS · FREE</div>
+  <h1>Discovery: find the music you do not have yet</h1>
+  <p class="lead">Discovery shows what the world listens to &mdash; this week&rsquo;s chart, a country&rsquo;s music, a
+    genre&rsquo;s best tracks, an artist&rsquo;s top songs &mdash; from open music data, and marks every track you already
+    have. One click plays your own file through the whole rack. A track you do not have can be fetched from the Soulseek
+    network in the best quality a peer will send, filed into your music folder with its cover, and played.</p>
+  <p>It is the first page of the <a href="docs.html#library-window">Library window</a> in the free
+    <a href="./">AuraEngine</a> player (<strong>Library &rarr; Discovery</strong>), and the same page in
+    <a href="streamer.html">Aura Streamer</a>&rsquo;s remote, where the tracks go into the streamer computer&rsquo;s
+    music folders.</p>
+
+  <figure style="margin:26px 0"><img src="media/shot-lib-discovery-genre-1600.webp" srcset="media/shot-lib-discovery-genre-800.webp 800w, media/shot-lib-discovery-genre-1600.webp 1600w" sizes="(max-width: 860px) 94vw, 820px" width="1600" height="1442" alt="Discovery in AuraEngine's Library window: this week's world chart, a track coming from Soulseek with its quality, size and speed, a track already in the library with its format and length, and the downloads panel">
+    <figcaption style="color:var(--dim);font-size:.9em">A genre&rsquo;s popular tracks from ListenBrainz. The rack on the right plays at FS16.</figcaption></figure>
+
+  <h2 id="browse">Charts, countries, genres, artists</h2>
+  <p>The catalogue is <strong>open data</strong>: <a href="https://listenbrainz.org/">ListenBrainz</a> and
+    <a href="https://musicbrainz.org/">MusicBrainz</a>, both run by the non-profit MetaBrainz Foundation, asked anonymously
+    &mdash; no key, no account. Covers come from the <a href="https://coverartarchive.org/">Cover Art Archive</a>.</p>
+  <ul>
+    <li><strong>World</strong> &mdash; the week&rsquo;s chart of ListenBrainz listeners, built from the 500 most played
+      tracks: three tracks of an artist at most, and a song once however many releases of it are played.</li>
+    <li><strong>From a country</strong> &mdash; music <em>made</em> in that country, its artists ranked by their listens.</li>
+    <li><strong>Genre</strong> &mdash; a genre&rsquo;s popular tracks, artists and albums.</li>
+    <li><strong>Search</strong>, an <strong>artist&rsquo;s page</strong> (top tracks, albums, similar artists),
+      <strong>tracks like this one</strong> and an <strong>album&rsquo;s page</strong>.</li>
+  </ul>
+  <p>Discovery keeps to MetaBrainz&rsquo;s pace (about one request a second) and keeps the answers on your disk, so going
+    back is instant. It plays nothing from the internet: everything you hear is a file on your computer.</p>
+
+  <figure style="margin:26px 0"><img src="media/shot-lib-discovery-world-1600.webp" srcset="media/shot-lib-discovery-world-800.webp 800w, media/shot-lib-discovery-world-1600.webp 1600w" sizes="(max-width: 860px) 94vw, 820px" width="1600" height="1442" loading="lazy" alt="Discovery's world chart: a track in the library shows its format and length and plays at once; the others show Download">
+    <figcaption style="color:var(--dim);font-size:.9em">The world&rsquo;s chart. Tracks in your library show their format and play from it; the rest can be downloaded.</figcaption></figure>
+
+  <h2 id="rows">One track row everywhere</h2>
+  <p>Every track in the Library &mdash; albums, search, folders, playlists, My Top, Recently added and Discovery &mdash;
+    is the same row: the file&rsquo;s format and length, <strong>Play</strong> that turns into Pause at once with a turning
+    ring until the first sound, <strong>Convert</strong>, and the track&rsquo;s menu. The green mark of the playing row
+    moves to the pressed one at once. In Discovery a track you do not have gets <strong>Download</strong>.</p>
+
+  <h2 id="soulseek">Download from Soulseek</h2>
+  <p><a href="https://www.slsknet.org/">Soulseek</a> is a long-running, free peer-to-peer network where people share music
+    from their own computers. Aura talks to it through <a href="https://github.com/slskd/slskd">slskd</a>, an open-source
+    client it runs in the background, listening only on this computer. Nothing starts by itself: the first visit offers a
+    free account under a random name, your own account, or nothing at all.</p>
+  <ol>
+    <li><strong>Searches</strong> for <em>Artist Title</em>, then shorter asks if nothing comes. An album is searched once
+      and its tracks come from one peer&rsquo;s folder.</li>
+    <li><strong>Ranks</strong> the copies: hi-res lossless and DSD, then CD lossless, then lossy at 256 kbps and up.
+      <strong>Only standard sample rates from 44.1 kHz up</strong> are fetched.</li>
+    <li><strong>Picks the peer</strong> likely to send soonest: a free slot, a short queue, a fast line. A peer that stalls
+      gives way to the next.</li>
+    <li><strong>Files it</strong> into your music folder as <code>Artist / Album / Title</code> with the album&rsquo;s cover,
+      and it plays.</li>
+  </ol>
+  <p>Downloads go through a queue at the foot of the window, five at a time, with pause, cancel and retry. A playlist row
+    whose file is gone gets its own <strong>Restore</strong>.</p>
+  <p><strong>Sharing.</strong> Soulseek is give and take. When sharing is on, other users can browse and download the
+    music folders of your library. Aura asks before anything is shared, and one switch in Discovery&rsquo;s settings turns
+    it off at once.</p>
+
+  <h2 id="responsibility">Responsibility: what Aura does and what is up to you</h2>
+  <p>AuraEngine is software that runs on your computer: a player and a client. It <strong>does not host, store, sell or
+    distribute music</strong>, has no servers of its own between you and those networks, and does not see what you search
+    or download. It is not affiliated with MetaBrainz, Soulseek or slskd. It ranks copies only by technical quality and
+    cannot know whether a file may lawfully be copied where you live. Nothing is downloaded without your click and nothing
+    is shared before you have answered the sharing question.</p>
+  <p><strong>What you download, keep and share is your decision and your responsibility.</strong> Use Discovery only for
+    music you are allowed to copy and, if you share, allowed to make available. Copyright rules differ widely between
+    countries; in many, sharing is the more serious matter. Some providers, workplaces and universities forbid peer-to-peer
+    traffic.</p>
+  <p><strong>Support the artists.</strong> Discovery is meant for finding music. When you find something you love, buy it
+    from the artist, a label or a store that pays them. Many sell lossless and hi-res files directly.</p>
+  <p>The full text, with what goes over the network: <a href="https://github.com/ToxaDev/aura-engine/blob/master/docs/26-discovery.md">docs/26 &mdash; Discovery</a>.</p>
+
+  <h2 id="start">Getting started</h2>
+  <ol>
+    <li><a href="./#download">Download AuraEngine</a> 2.3.0 or later and open the <strong>Library</strong> window
+      (<code>Ctrl+L</code>).</li>
+    <li>Open <strong>Discovery</strong>, the first entry under LIBRARY. Browsing needs no account.</li>
+    <li>To fetch tracks, connect Soulseek in the window that opens, and choose the music folder they go into in
+      Discovery&rsquo;s settings (&#9881;).</li>
+  </ol>
+
+  <h2 id="faq">Questions</h2>
+  <details><summary>Does Discovery need an account?</summary>
+    <p>Browsing needs none: ListenBrainz and MusicBrainz are asked anonymously. Only the Soulseek part needs a Soulseek
+      account, free, made for you or your own.</p></details>
+  <details><summary>Is &ldquo;hi-res&rdquo; from a peer really hi-res?</summary>
+    <p>Not always: a 24/96 FLAC may be a CD or an MP3 upsampled. Aura&rsquo;s source forensics often unmask such files when
+      they play.</p></details>
+  <details><summary>Why are the charts not the streaming services&rsquo; charts?</summary>
+    <p>Those belong to the services. Discovery uses open data only: what ListenBrainz&rsquo;s listeners play, which leans
+      more to rock, metal and independent music than a radio chart does.</p></details>
+  <details><summary>What does it send over the network?</summary>
+    <p>The lists and searches you open (to ListenBrainz, MusicBrainz and the Cover Art Archive); with Soulseek connected,
+      your Soulseek name, searches and IP address to the network and its peers. Nothing goes to AuraEngine&rsquo;s
+      developers.</p></details>
+  <details><summary>Is it free?</summary>
+    <p>Yes, like the rest of AuraEngine, on Windows, Linux and macOS.</p></details>
+</main>
+
+<footer>
+  &copy; ToxaDev · AuraEngine ·
+  <a href="./">Home</a><a href="docs.html">Documentation</a><a href="discovery.html">Discovery</a><a href="organizer.html">Organizer</a><a href="streamer.html">Aura Streamer</a><a href="privacy.html">Privacy</a><a href="https://github.com/ToxaDev/aura-engine">GitHub</a>
+</footer>
+</body>
+</html>

@@ -1,0 +1,18 @@
+[package]
+name = "aura-discovery"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Discovery's fetching, shared by the app and the streamer: Soulseek through aura-courier, a track into the library"
+publish = false
+# Built from the app's workspace (desktop-app/src-tauri), like aura-core.
+workspace = "../../desktop-app/src-tauri"
+
+[dependencies]
+aura-core = { path = "../aura-core" }
+# The closed Soulseek module (docs/20-aura-courier.md): used, never changed here.
+aura-courier = { path = "../aura-courier" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.29.1", features = ["full"] }
+reqwest = { version = "0.11", default-features = false, features = ["default-tls", "stream", "json"] }

@@ -1,0 +1,126 @@
+// ══════════════════════════════════════════════════════════════════════
+// Is a Last.fm track already in the library? The library's own search
+// (lib_search: every word of the ask somewhere in the title, artist,
+// album, composer) gives the candidates; the names are compared here,
+// forgiving what differs between a tag and Last.fm: case, accents,
+// punctuation, "feat. …", "(Remastered 2011)", "- Live", "&" / "and".
+// Read only: nothing in the music folders is touched.
+// ══════════════════════════════════════════════════════════════════════
+
+/// A name made plain for comparing.
+export function plain(s) {
+    return String(s || '')
+        .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/&/g, ' and ')
+        .replace(/[’'`´]/g, '')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim()
+        .replace(/\s+/g, ' ');
+}
+
+const EXTRA = /\b(remaster(ed)?|\d{4} remaster(ed)?|live|mono|stereo|version|edit|mix|remix|radio|single|album|bonus|track|deluxe|mixed|explicit|clean|demo|acoustic|instrumental|original|extended)\b/;
+
+/// The title without what is added around it: a part in brackets that only
+/// says remaster / live / feat. / version, or a " - Remastered 2011" tail.
+export function bareTitle(t) {
+    let s = String(t || '');
+    s = s.replace(/\s*[([](feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]/gi, '');
+    s = s.replace(/\s*[([]([^)\]]*)[)\]]/g, (m, inner) => (EXTRA.test(inner.toLowerCase()) ? '' : m));
+    s = s.replace(/\s+[-–—]\s+([^-–—]*)$/, (m, tail) => (EXTRA.test(tail.toLowerCase()) ? '' : m));
+    s = s.replace(/\s(feat\.?|ft\.?|featuring)\s.*$/i, '');
+    return plain(s);
+}
+
+/// The artists of a credit, each plain: "A feat. B", "A & B", "A, B", "A x B".
+export function artistsOf(a) {
+    return String(a || '')
+        .split(/\s*(?:,|;|\/|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bvs\.?|\bx\b|&|\band\b)\s*/i)
+        .map(plain).filter(Boolean);
+}
+
+/// The same artist: the whole credit plain the same, or a main artist of
+/// one among the artists of the other ("The Beatles" and "Beatles" too).
+export function sameArtist(a, b) {
+    const pa = plain(a).replace(/^the /, ''), pb = plain(b).replace(/^the /, '');
+    if (!pa || !pb) return false;
+    if (pa === pb) return true;
+    const xa = artistsOf(a).map(x => x.replace(/^the /, ''));
+    const xb = artistsOf(b).map(x => x.replace(/^the /, ''));
+    return xa.some(x => xb.includes(x));
+}
+
+/// The same title: plain the same, or the same once the additions are off.
+export function sameTitle(a, b) {
+    const pa = plain(a), pb = plain(b);
+    if (!pa || !pb) return false;
+    if (pa === pb) return true;
+    const ba = bareTitle(a), bb = bareTitle(b);
+    return !!ba && ba === bb;
+}
+
+/// What to ask the library's search for a track: the title's longest words
+/// with nothing but letters and digits (the search matches pieces of the
+/// raw tags, so "don't" or "AC/DC" would miss), at most three.
+export function askFor(track) {
+    const words = s => String(s || '').toLowerCase().split(/\s+/).filter(w => /^[\p{L}\p{N}]+$/u.test(w));
+    let w = words(bareTitleRaw(track.name));
+    if (!w.length) w = words(track.name);
+    w = [...new Set(w)].sort((x, y) => y.length - x.length).slice(0, 3);
+    if (!w.length) {
+        const a = words(track.artist).sort((x, y) => y.length - x.length);
+        w = a.slice(0, 1);
+    }
+    return w.join(' ');
+}
+
+/// The title without brackets and tails, in its own letters (for askFor).
+function bareTitleRaw(t) {
+    return String(t || '').replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+[-–—]\s+.*$/, '');
+}
+
+/// The best copy of `track` among the library's `tracks` (lib_search's), or
+/// null: the same title and artist; the higher resolution first.
+export function bestMatch(track, tracks, rank = () => 0) {
+    const hits = (tracks || []).filter(t => t?.path && sameTitle(t.title, track.name) && sameArtist(t.artist, track.artist));
+    if (!hits.length) return null;
+    hits.sort((a, b) => rank(b) - rank(a));
+    return hits[0];
+}
+
+export const matchKey = t => `${plain(t.artist)}\u0001${bareTitle(t.name)}`;
+
+/// A finder over the library: `find(track)` gives the local copy ({ path,
+/// tag, hiRes, title, artist, album }) or null, asked once per track until
+/// `forget()` (a scan ended). `search(q)` is lib_search.
+export function createFinder(search, rank) {
+    const kept = new Map();
+    async function find(track) {
+        const k = matchKey(track);
+        if (kept.has(k)) return kept.get(k);
+        const p = (async () => {
+            const q = askFor(track);
+            if (!q) return null;
+            try {
+                const r = await search(q);
+                return bestMatch(track, r?.tracks, rank);
+            } catch (_) { return null; }
+        })();
+        kept.set(k, p);
+        return p;
+    }
+    /// Finds for many, a few at a time; `each(i, hit)` as they come.
+    async function findAll(tracks, each = () => {}, width = 6) {
+        let next = 0;
+        const run = async () => {
+            while (next < tracks.length) {
+                const i = next++;
+                const hit = await find(tracks[i]);
+                each(i, hit);
+            }
+        };
+        await Promise.all(Array.from({ length: Math.min(width, tracks.length) }, run));
+    }
+    return { find, findAll, forget: () => kept.clear() };
+}

@@ -1,0 +1,40 @@
+/* My Top and Recently added (js/medialib/top.js; organizer-mock.html screen 6):
+   the periods and groupings, the mixes, the chart's rows (place, cover,
+   title with its arrow, bar, plays, format, play) and the totals. */
+
+.ml-topp { display: flex; flex-direction: column; gap: 10px; min-height: 0; height: 100%; }
+.ml-tp-head, .ml-tp-mixes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: none; }
+.ml-tp-mixes[hidden], .ml-tp-kpis[hidden] { display: none; }
+.ml-tp-title { font: 300 21px/1 inherit; letter-spacing: 3px; color: #7dd3fc; margin-right: 8px; }
+.ml-tp-mixname { color: #e2e8f0; font-weight: 600; }
+.ml-tp-gap { width: 12px; }
+.ml-tp-rule { font: 600 9px var(--dp-mono, ui-monospace, monospace); letter-spacing: 1.3px; color: #64748b; white-space: nowrap; }
+.ml-tp-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; }
+.ml-tp-row {
+    display: grid; grid-template-columns: 34px 44px minmax(0, 1fr) 160px 170px auto; gap: 12px; align-items: center;
+    padding: 6px 10px; border-radius: 7px; border: 1px solid transparent; font-size: 12.5px;
+}
+.ml-tp-row:hover { background: rgba(14, 165, 233, 0.06); border-color: rgba(14, 165, 233, 0.2); }
+.ml-tp-k { font: 300 20px/1 system-ui, sans-serif; color: #7dd3fc; text-align: right; }
+.ml-tp-cv { width: 44px; height: 44px; border-radius: 5px; overflow: hidden; background: #0f172a; color: #64748b; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.ml-tp-cv img { width: 100%; height: 100%; object-fit: cover; }
+.ml-tp-mid { min-width: 0; }
+.ml-tp-t { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ml-tp-s { color: #64748b; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.ml-tp-ar { font: 600 9px var(--dp-mono, ui-monospace, monospace); border-radius: 4px; padding: 1px 5px; margin-left: 8px; vertical-align: 1px; }
+.ml-tp-ar.up { color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); }
+.ml-tp-ar.down { color: #f87171; border: 1px solid rgba(248, 113, 113, 0.5); }
+.ml-tp-ar.new { color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+.ml-tp-ar.same { color: #64748b; border: 1px solid #334155; }
+.ml-tp-bar { height: 5px; border-radius: 3px; background: #0f172a; overflow: hidden; }
+.ml-tp-bar:empty { background: none; }
+.ml-tp-bar i { display: block; height: 100%; background: #38bdf8; }
+.ml-tp-n { color: #94a3b8; font-size: 12px; white-space: nowrap; }
+.ml-tp-tag { justify-self: start; font: 700 8px var(--dp-mono, ui-monospace, monospace); border: 1px solid #475569; border-radius: 3px; padding: 1px 4px; color: #cbd5e1; white-space: nowrap; }
+.ml-tp-tag.hr { border-color: #166534; color: #4ade80; }
+/* The right end: the library's row actions (.ml-ra, row-actions.js); an
+   album's or artist's row has Play only, in the same place. */
+.ml-tp-row > .ml-rowplay { justify-self: end; margin-right: 64px; }
+.ml-tp-row:hover > .ml-rowplay, .ml-tp-row > .ml-rowplay:focus-visible { opacity: 1; }
+.ml-tp-day { font: 600 9px var(--dp-mono, ui-monospace, monospace); letter-spacing: 2px; color: #475569; text-transform: uppercase; margin: 10px 0 2px 4px; }
+.ml-tp-kpis { display: flex; gap: 12px; flex-wrap: wrap; flex: none; }

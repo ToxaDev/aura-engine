@@ -1,0 +1,29 @@
+[package]
+name = "aura-courier"
+version.workspace = true
+description = "Aura Courier: finds a track on the Soulseek network through an slskd server, picks the best-quality copy and starts its download"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+# The workspace lives in the app's folder: build from desktop-app/src-tauri.
+workspace = "../../desktop-app/src-tauri"
+
+# Pure Rust over HTTP: nothing here is tied to an OS, so the crate builds for
+# Windows, Linux, macOS and iOS alike. The Soulseek client itself is slskd
+# (https://github.com/slskd/slskd), a server this crate talks to through its
+# REST API (/api/v0).
+[dependencies]
+reqwest = { version = "0.11", default-features = false, features = ["default-tls", "json"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.29.1", features = ["time", "sync", "process", "io-util", "rt", "net"] }
+
+# Running slskd next to the player (local.rs, install.rs): not on phones.
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+rand = "0.8"
+zip = { version = "0.6", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+# A stand-in slskd for the tests (tests/mock_slskd.rs).
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+tokio = { version = "1.29.1", features = ["full"] }

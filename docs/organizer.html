@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Organizer — sort a music folder by the sound of each file | AuraEngine</title>
+<meta name="description" content="The Organizer in AuraEngine recognises music files by their sound (Chromaprint, AcoustID, MusicBrainz), finds their albums and sorts them into one layout with clean names, tags and covers. A plan first, the sound never touched, every album undoable, duplicates found. Free, on Windows, Linux and macOS.">
+<link rel="canonical" href="https://aura-engine.app/organizer.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AuraEngine">
+<meta property="og:title" content="Organizer — a music folder put in order">
+<meta property="og:description" content="Files recognised by their sound, sorted into Artist / Year - Album with tags and covers; a plan first, Undo for every album, duplicates found. Free in the AuraEngine player.">
+<meta property="og:url" content="https://aura-engine.app/organizer.html">
+<meta property="og:image" content="https://aura-engine.app/media/shot-lib-organizer-1600.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Organizer — a music folder put in order">
+<meta name="twitter:description" content="Files recognised by their sound, sorted into Artist / Year - Album with tags and covers; a plan first, Undo for every album, duplicates found. Free in the AuraEngine player.">
+<meta name="twitter:image" content="https://aura-engine.app/media/shot-lib-organizer-1600.webp">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64">
+<link rel="icon" type="image/png" sizes="256x256" href="media/aura-icon.png">
+<link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+<meta name="theme-color" content="#02050c">
+<meta name="color-scheme" content="dark">
+<style>
+  :root {
+    --bg: #02050c; --panel: rgba(12, 22, 42, .62); --panel-solid: #0a1426;
+    --line: rgba(56, 189, 248, .16); --line-2: rgba(56, 189, 248, .32);
+    --text: #e6f1ff; --body: #c9d6ea; --dim: #94a3b8; --faint: #5b6b86;
+    --sky: #38bdf8; --cyan: #67e8f9; --violet: #a78bfa;
+    --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "SF Mono", monospace;
+    --sans: "SF Pro Display", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    --top: 56px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: calc(var(--top) + 16px); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--body); font: 16.5px/1.68 var(--sans); }
+  a { color: var(--sky); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: .88em; background: rgba(56,189,248,.08); border: 1px solid var(--line);
+    border-radius: 5px; padding: .05em .35em; color: var(--text); overflow-wrap: anywhere; }
+  strong { color: var(--text); font-weight: 600; }
+  img { max-width: 100%; height: auto; }
+  .topbar { position: sticky; top: 0; z-index: 20; height: var(--top); display: flex; align-items: center; gap: 18px;
+    padding: 0 16px; background: rgba(2,5,12,.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; white-space: nowrap; }
+  .brand img { width: 26px; height: 26px; }
+  .topbar nav { margin-left: auto; display: flex; gap: 16px; font-size: .92em; overflow-x: auto; }
+  .topbar nav a { color: var(--dim); white-space: nowrap; }
+  .topbar nav a.dl { color: var(--sky); }
+  @media (max-width: 480px) { .topbar { gap: 12px; } .topbar nav { gap: 12px; font-size: .86em; } .topbar nav a.home { display: none; } }
+  main { max-width: 820px; margin: 0 auto; padding: 36px 16px 80px; }
+  .meta { font: 600 .78em/1 var(--mono); letter-spacing: .12em; color: var(--sky); margin-bottom: 12px; }
+  h1 { color: var(--text); font-size: clamp(30px, 6vw, 46px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -.5px; }
+  h2 { color: var(--text); font-size: 1.5em; line-height: 1.3; margin: 46px 0 12px; padding-top: 26px; border-top: 1px solid var(--line); }
+  h3 { color: var(--text); font-size: 1.12em; margin: 26px 0 8px; }
+  .lead { font-size: 1.14em; color: var(--text); }
+  ul, ol { padding-left: 1.3em; }
+  li { margin: 5px 0; }
+  .shots { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; margin: 26px 0; }
+  .shots img { display: block; width: 100%; height: auto; }
+  /* the shots in symbolic device bodies: a dark bezel with a camera dot centred in its top */
+  .sdev { --bz: 11px; flex: none; max-width: 100%; overflow: hidden; border: var(--bz) solid transparent; border-radius: 22px;
+    background:
+      linear-gradient(#050b18, #050b18) padding-box,
+      radial-gradient(circle at 50% calc(var(--bz) / 2), rgba(103,232,249,.6) 0 .7px, #060c18 1.1px 2.2px,
+        rgba(120,170,255,.3) 2.7px, rgba(120,170,255,0) 3.5px) border-box,
+      linear-gradient(155deg, #1d2b46 0%, #0b1322 34%, #0d1628 68%, #1a2741 100%) border-box;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(120,170,255,.26), 0 0 0 2px rgba(2,6,14,.9), 0 0 40px rgba(56,189,248,.1); }
+  .sdev.tab { width: 566px; }
+  .sdev.phone { --bz: 13px; width: 194px; border-width: 13px 7px 11px; border-radius: 26px; }
+  .dl-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line-2);
+    background: var(--panel); color: var(--text); font-weight: 600; }
+  .btn:hover { text-decoration: none; border-color: var(--sky); }
+  .tbl { overflow-x: auto; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .92em; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--text); background: rgba(56,189,248,.06); font-weight: 600; }
+  details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 10px 0; background: var(--panel); }
+  summary { color: var(--text); font-weight: 600; cursor: pointer; }
+  footer { border-top: 1px solid var(--line); color: var(--faint); font-size: .86em; padding: 22px 16px 40px; text-align: center; }
+  footer a { color: var(--dim); margin: 0 8px; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Organizer: a music folder put in order, by the sound of each file",
+  "description": "The Organizer in AuraEngine recognises music files by their sound (Chromaprint, AcoustID, MusicBrainz), finds their albums and sorts them into one layout with clean names, tags and covers. A plan first, the sound never touched, every album undoable, duplicates found. Free, on Windows, Linux and macOS.",
+  "url": "https://aura-engine.app/organizer.html",
+  "image": "https://aura-engine.app/media/shot-lib-organizer-1600.webp",
+  "datePublished": "2026-12-10",
+  "dateModified": "2026-12-10",
+  "author": {
+    "@type": "Person",
+    "name": "ToxaDev",
+    "url": "https://github.com/ToxaDev"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "AuraEngine",
+    "url": "https://aura-engine.app/",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Windows 10, Windows 11, Linux (x86_64), macOS (Apple Silicon)",
+    "softwareVersion": "2.3.1",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What does AuraEngine's Organizer do?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It recognises your music files by their sound, finds the album each belongs to in MusicBrainz, and sorts them into Album artist / Year - Album / NN. Title with clean names, tags and covers, after showing a plan."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it change the sound of my files?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Files are moved, renamed and tagged; the audio data is checked before and after and never changed. Every moved album can be put back with Undo."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What leaves my computer?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A file's sound fingerprint and length go to AcoustID, and the ids looked up to MusicBrainz and the Cover Art Archive. No audio, no file names and no list of your library."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><img src="media/aura-icon-64.png" alt="" width="26" height="26">AuraEngine</a>
+  <nav>
+    <a class="home" href="./">Home</a>
+    <a href="docs.html#organizer">Docs</a>
+    <a href="https://github.com/ToxaDev/aura-engine">GitHub</a>
+    <a class="dl" href="./#download">Download</a>
+  </nav>
+</header>
+
+<main>
+  <div class="meta">ORGANIZER · NEW IN 2.3 · WINDOWS · LINUX · MACOS · FREE</div>
+  <h1>Organizer: a music folder put in order, by the sound of each file</h1>
+  <p class="lead">The Organizer recognises your files by their sound, finds the album each one belongs to, and sorts them
+    into your music folder under one layout &mdash; clean names, correct tags, covers. It shows a plan before anything
+    moves, never touches the sound, and every album it moves can be put back.</p>
+  <p>It is a page of the <a href="docs.html#library-window">Library window</a> in the free <a href="./">AuraEngine</a>
+    player: <strong>Library &rarr; Organizer</strong>, with the tabs <strong>Sort library</strong>,
+    <strong>Duplicates</strong> and <strong>History</strong>.</p>
+
+  <figure style="margin:26px 0"><img src="media/shot-lib-organizer-1600.webp" srcset="media/shot-lib-organizer-800.webp 800w, media/shot-lib-organizer-1600.webp 1600w" sizes="(max-width: 860px) 94vw, 820px" width="1600" height="1442" alt="The Organizer in the Library window: the report of a run on a folder of badly named files, and the plan with each file's old and new place and the tags it gets, an album to check with its other releases">
+    <figcaption style="color:var(--dim);font-size:.9em">A plan: where each file goes, the tags it gets, how it was found.</figcaption></figure>
+
+  <h2 id="layout">One layout</h2>
+  <pre style="background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto"><code>Album artist / Year - Album / NN. Title
+Artist / Singles / Year - Title
+Various Artists / Year - Album / NN. Artist - Title</code></pre>
+
+  <h2 id="how">How it knows what a file is</h2>
+  <ol>
+    <li><strong>By sound.</strong> Each file gets a sound fingerprint (Chromaprint), made on your computer.</li>
+    <li><strong>Looked up</strong> in <a href="https://acoustid.org/">AcoustID</a>, and the recording in
+      <a href="https://musicbrainz.org/">MusicBrainz</a>: its releases, track numbers, years, covers. A file with a
+      MusicBrainz id is looked up by it; one the sound does not find is tried by its tags and name.</li>
+    <li><strong>The release</strong> the folder&rsquo;s other files point to is chosen, so an album stays one album.</li>
+  </ol>
+  <p>Every album in the plan is marked <strong>Matched</strong>, <strong>Already in place</strong>, <strong>To
+    check</strong>, <strong>Duplicate</strong> or <strong>Unknown</strong>. Only what is found for sure is moved; the rest
+    waits for you, untouched.</p>
+
+  <h2 id="sort">Sorting, safely</h2>
+  <ul>
+    <li><strong>Sort the matched albums</strong> from a finished plan, or let each album go to its place as soon as it is
+      found. <strong>Move this album</strong> moves one you checked.</li>
+    <li>Tags are written through each format&rsquo;s own tag (FLAC, MP3, MP4, Ogg, APE&hellip;); fields it does not set are
+      kept. The audio data is checked before and after: <strong>the sound is never changed</strong>.</li>
+    <li>Folders left with no music go to the <strong>Recycle Bin</strong>, never deleted outright.</li>
+    <li><strong>History</strong> keeps where each file was and its old tags: <strong>Undo</strong> puts an album back.</li>
+    <li>A large library takes a while; the work goes on in the background (a tray icon shows it) and resumes at the next
+      start. A track that Discovery is downloading is left alone until it is written.</li>
+  </ul>
+
+  <h2 id="dupes">Duplicates</h2>
+  <p>The <strong>Duplicates</strong> tab finds exact copies, the same audio under other tags, and folder twins, and shows
+    other versions (remasters, live cuts) apart. One copy of each track is kept; the others can go to the Recycle Bin.</p>
+
+  <h2 id="start">Getting started</h2>
+  <ol>
+    <li><a href="./#download">Download AuraEngine</a> 2.3.0 or later, open the <strong>Library</strong> window
+      (<code>Ctrl+L</code>) and add your music folder.</li>
+    <li>Open <strong>Organizer</strong>, choose the folder and press <strong>Analyze</strong>. Nothing moves yet.</li>
+    <li>Look at the plan, then sort the matched albums. History undoes any of them.</li>
+  </ol>
+
+  <h2 id="faq">Questions</h2>
+  <details><summary>Does it change the sound of my files?</summary>
+    <p>No. It moves, renames and tags files; the audio is checked before and after and never changed.</p></details>
+  <details><summary>What leaves my computer?</summary>
+    <p>A file&rsquo;s sound fingerprint and length (to AcoustID) and the ids it looks up (to MusicBrainz and the Cover Art
+      Archive). No audio, no file names, no list of your library.</p></details>
+  <details><summary>What if it gets an album wrong?</summary>
+    <p>Doubtful albums are not moved until you check them. Anything moved can be put back with Undo, with its old tags.</p></details>
+  <details><summary>Is it free?</summary>
+    <p>Yes, like the rest of AuraEngine, on Windows, Linux and macOS.</p></details>
+  <p>More: <a href="https://github.com/ToxaDev/aura-engine/blob/master/docs/27-organizer.md">docs/27 &mdash; Organizer</a>.</p>
+</main>
+
+<footer>
+  &copy; ToxaDev · AuraEngine ·
+  <a href="./">Home</a><a href="docs.html">Documentation</a><a href="discovery.html">Discovery</a><a href="organizer.html">Organizer</a><a href="streamer.html">Aura Streamer</a><a href="privacy.html">Privacy</a><a href="https://github.com/ToxaDev/aura-engine">GitHub</a>
+</footer>
+</body>
+</html>

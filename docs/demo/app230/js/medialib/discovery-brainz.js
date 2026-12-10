@@ -1,0 +1,789 @@
+// ══════════════════════════════════════════════════════════════════════
+// Discovery's catalogue: ListenBrainz and MusicBrainz (MetaBrainz, open
+// data, anonymous asks: no key, no token, no account). Each client answers
+// the page's asks (in Last.fm's method names, which the page has always
+// used) with neutral shapes: a track { name, artist, album, image, … },
+// an artist, an album. The catalogue knows nothing of where a missing
+// track might come from; the page hands "Artist - Title" to the source
+// the listener set up (discovery-sources.js).
+//
+//   ListenBrainz  the world's chart (what its listeners played), music
+//                 from a country (its artists by MusicBrainz, ranked by
+//                 their listens on ListenBrainz), a genre's popular
+//                 tracks by tag, an artist's top tracks and albums,
+//                 similar artists, tracks like one (LB Radio). Search,
+//                 artist info and albums come from MusicBrainz.
+//   MusicBrainz   the catalogue only: search, an artist's albums and
+//                 tracks, an album's track list. No charts, no
+//                 popularity, no similar artists.
+//
+// Covers come from the Cover Art Archive. Both services ask for at most
+// one request a second on average from one address: MusicBrainz is paced
+// at 1.1 s, ListenBrainz at 0.35 s with its own rate headers obeyed; a
+// "busy" answer (503/429) waits and tries again. Answers are kept on disk
+// (a day for charts and searches, a week for pages and a country's
+// artists), big ones cut to what the page shows first.
+// MusicBrainz's core data is CC0; its tags are CC BY-NC-SA (credited on
+// the page's head).
+// ══════════════════════════════════════════════════════════════════════
+
+import { createDiskCache, createPacer } from './discovery-net.js';
+import { t as tr } from '../i18n.js';
+
+export const MB_API = 'https://musicbrainz.org/ws/2/';
+export const LB_API = 'https://api.listenbrainz.org/1/';
+export const LB_LABS = 'https://labs.api.listenbrainz.org/';
+export const CAA = 'https://coverartarchive.org/';
+export const MB_HOME = 'https://musicbrainz.org/';
+export const LB_HOME = 'https://listenbrainz.org/';
+export const MB_CACHE_STORE = 'auraDiscoverCacheMb';
+export const LB_CACHE_STORE = 'auraDiscoverCacheLb';
+
+/// ListenBrainz's similar-artists model (labs), as its own site uses it.
+export const LB_SIMILAR_ALGO = 'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
+
+const DAY = 24 * 60 * 60 * 1000;
+const list = x => (Array.isArray(x) ? x : x ? [x] : []);
+const fold = s => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/// Every word the catalogue says to the listener, whole sentences with
+/// {placeholders} (the interface's translations take them from here).
+export const BRAINZ_TEXTS = {
+    notFound: tr('brainz.notFound'),
+    noTrackList: tr('brainz.noTrackList'),
+    noTag: tr('brainz.noTag'),
+    noCountryArtists: tr('brainz.noCountryArtists'),
+    noCountry: tr('brainz.noCountry'),
+    offline: tr('brainz.offline'),
+    busy: tr('brainz.busy'),
+    failed: tr('brainz.failed'),
+    mbNoCharts: tr('brainz.mbNoCharts'),
+    lbAuth: tr('brainz.lbAuth'),
+    mbNoSimilar: tr('brainz.mbNoSimilar'),
+};
+/// A text of BRAINZ_TEXTS with its {{placeholders}} filled.
+export const say = (key, v = {}) => tr(`brainz.${key}`, v);
+const nothing = (who, key = 'notFound', v = {}) => { const e = new Error(say(key, { who, ...v })); e.code = 6; return e; };
+const cannot = text => { const e = new Error(text); e.code = 6; e.unsupported = true; return e; };
+
+// ── covers ────────────────────────────────────────────────────────────
+
+/// A release's cover by ListenBrainz's two numbers, `size` 250, 500 or 1200.
+export function caaRelease(releaseMbid, caaId, size = 250) {
+    return releaseMbid && caaId ? `${CAA}release/${releaseMbid}/${caaId}-${size}.jpg` : '';
+}
+/// A release group's front cover (a 404 when it has none: the page shows initials).
+export const caaGroup = (rgid, size = 250) => (rgid ? `${CAA}release-group/${rgid}/front-${size}` : '');
+
+// ── MusicBrainz's shapes as Discovery's ───────────────────────────────
+
+/// "A & B feat. C" from an artist credit.
+export function creditName(ac) {
+    return list(ac).map(c => `${c?.name ?? c?.artist?.name ?? ''}${c?.joinphrase ?? ''}`).join('').trim();
+}
+
+/// The release a recording is best shown with: an official album first.
+function bestRelease(rels) {
+    const all = list(rels);
+    const score = r => (r?.status === 'Official' ? 2 : 0) + (r?.['release-group']?.['primary-type'] === 'Album' ? 1 : 0)
+        - (list(r?.['release-group']?.['secondary-types']).length ? 2 : 0);
+    return all.slice().sort((a, b) => score(b) - score(a))[0] || null;
+}
+
+export function mbTrack(r) {
+    const rel = bestRelease(r?.releases);
+    const rg = rel?.['release-group']?.id;
+    return {
+        name: String(r?.title || ''),
+        artist: creditName(r?.['artist-credit']),
+        album: rel?.title || '',
+        url: r?.id ? `${MB_HOME}recording/${r.id}` : '',
+        image: caaGroup(rg),
+        listeners: null, playcount: null, match: null,
+        duration: r?.length ? Math.round(r.length / 1000) : null,
+        coverXl: caaGroup(rg, 500),
+        mbid: r?.id || '',
+    };
+}
+export function mbArtist(a) {
+    return { name: String(a?.name || ''), url: a?.id ? `${MB_HOME}artist/${a.id}` : '', image: '', listeners: null, match: null, mbid: a?.id || '' };
+}
+export function mbGroup(g, extra = {}) {
+    return {
+        name: String(g?.title || ''),
+        artist: creditName(g?.['artist-credit']) || extra.artist || '',
+        url: g?.id ? `${MB_HOME}release-group/${g.id}` : '',
+        image: caaGroup(g?.id),
+        playcount: null,
+        mbid: g?.id || '',
+        year: String(g?.['first-release-date'] || '').slice(0, 4),
+    };
+}
+
+/// Search results hold the same song many times (every release, every
+/// edit): one row per artist and title, the first (best scored) kept.
+export function uniqueTracks(items) {
+    const seen = new Set();
+    return items.filter(t => {
+        const k = songKey(t);
+        if (!t.name || seen.has(k) || (t.mbid && seen.has(t.mbid))) return false;
+        if (t.mbid) seen.add(t.mbid);
+        seen.add(k);
+        return true;
+    });
+}
+
+/// The song a track is, for telling repeats apart in a list: its artist
+/// (without "feat. …") and its title (without "(feat. …)" or a remaster's
+/// note), folded. Two recordings of one song (a single and the album, a
+/// remaster) are one row (Anton 9.12).
+/// Its artist is the credit's first name: "CODE KUNST, Jung Kook",
+/// "j-hope feat. GloRilla", "V with Park Hyo Shin" and the lone "CODE KUNST"
+/// are one song's rows; its title loses "(with …)" and an unbracketed
+/// "feat. …" too (Anton 10.12: one song twice in the world's chart).
+export function songKey(t) {
+    const artist = leadArtist(t?.artist);
+    const name = String(t?.name ?? '')
+        .replace(/\s*[([][^)\]]*\b(feat\.?|ft\.?|featuring|with|remaster(ed)?|\d{4} mix|mono|stereo)\b[^)\]]*[)\]]/gi, '')
+        .replace(/\s+-\s+[^-]*\bremaster(ed)?\b.*$/i, '')
+        .replace(/\s+(feat\.?|ft\.|featuring)\s.*$/i, '');
+    return `${fold(artist)}\u0001${fold(name) || fold(t?.name)}`;
+}
+
+/// The first name of an artist credit: "A, B", "A & B", "A feat. B",
+/// "A with B", "A x B" → "A".
+export function leadArtist(credit) {
+    const s = String(credit ?? '').trim();
+    return s.split(/\s*(?:,|;|\/|&|\+|×)\s*|\s+(?:feat\.?|ft\.?|featuring|with|x|and|и)\s+/i)[0] || s;
+}
+
+/// `incoming` without the songs `have` (or an earlier one of `incoming`)
+/// already holds, by recording MBID or by songKey; a repeat's listens go to
+/// the row that stays. `have` is changed in place for that; the new rows
+/// come back.
+export function mergeTracks(have, incoming) {
+    const byKey = new Map(), byMbid = new Map();
+    const note = t => { byKey.set(songKey(t), t); if (t.mbid) byMbid.set(t.mbid, t); };
+    have.forEach(note);
+    const out = [];
+    for (const t of incoming) {
+        if (!t?.name) continue;
+        const twin = (t.mbid && byMbid.get(t.mbid)) || byKey.get(songKey(t));
+        if (twin) {
+            if (t.listeners != null) twin.listeners = (twin.listeners || 0) + t.listeners;
+            if (!twin.image && t.image) { twin.image = t.image; twin.coverXl = t.coverXl; }
+            continue;
+        }
+        note(t);
+        out.push(t);
+    }
+    return out;
+}
+
+/// Lucene's special characters escaped, for a phrase in a MusicBrainz query.
+export const luc = s => String(s ?? '').replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
+
+// ── the search's words ────────────────────────────────────────────────
+// MusicBrainz's search reads plain text as words of the title alone:
+// "michael jackson dirty diana" found the songs NAMED Michael Jackson. So
+// the listener's words are asked one by one, each to be in the title or in
+// the artist's name, and the answers are put in order here: MusicBrainz
+// has no popularity, so the recording on the most releases leads.
+// ListenBrainz has a search of its own (one row a song, typos forgiven) and
+// the listens of every recording: its catalogue asks that first.
+
+/// The words of what the listener typed, folded as titles and names are
+/// compared here.
+export const searchWords = text => [...new Set(fold(text).split(' ').filter(Boolean))];
+/// The same words as MusicBrainz's index holds them: "don't" stays a word.
+export const queryWords = text => [...new Set(String(text ?? '').toLowerCase().replace(/[^\p{L}\p{N}'’]+/gu, ' ')
+    .split(' ').map(w => w.replace(/^['’]+|['’]+$/g, '')).filter(Boolean))];
+
+/// The query for `words`, each in the field `field` (a title) or in the
+/// artist's name; '' for no words.
+export function fieldedQuery(words, field, tail = '') {
+    if (!words.length) return '';
+    return words.map(w => `(${field}:${luc(w)}^2 OR artist:${luc(w)})`).join(' AND ') + tail;
+}
+
+/// How well a found row answers the words: 3 when the words that are not
+/// the artist's name are the title exactly ("michael jackson dirty diana":
+/// Dirty Diana by Michael Jackson), 2 when the words are the title exactly
+/// or the artist's name alone, else 0.
+export function searchRank(words, title, artist) {
+    const a = new Set(fold(artist).split(' ').filter(Boolean));
+    const bare = songKey({ artist: '', name: title }).slice(1);
+    const t = new Set(bare.split(' ').filter(Boolean));
+    const same = (list, set) => list.length === set.size && list.every(w => set.has(w));
+    const rest = words.filter(w => !a.has(w));
+    if (!rest.length) return 2;
+    if (rest.length < words.length && same(rest, t)) return 3;
+    if (same(words, t)) return 2;
+    return 0;
+}
+
+/// The found rows in the order shown: by searchRank, then by their weight
+/// (listens, or how many releases carry them), then as the search ranked them.
+export function rankFound(words, rows, titleOf, artistOf, weightOf) {
+    return rows
+        .map((r, i) => ({ r, i, k: searchRank(words, titleOf(r), artistOf(r)) }))
+        .sort((x, y) => (y.k - x.k) || (weightOf(y.r) - weightOf(x.r)) || (x.i - y.i))
+        .map(x => x.r);
+}
+
+// ── ListenBrainz's shapes ─────────────────────────────────────────────
+
+/// One artist's tracks in a chart, at most this many.
+export const PER_ARTIST = 3;
+
+/// `tracks` in their order with no artist past PER_ARTIST (by the first
+/// name of the credit: "BTS", "Jung Kook, BTS" count apart).
+export function spread(tracks, per = PER_ARTIST) {
+    const seen = new Map();
+    return list(tracks).filter(t => {
+        const k = fold(leadArtist(t?.artist));
+        const n = (seen.get(k) || 0) + 1;
+        seen.set(k, n);
+        return n <= per;
+    });
+}
+
+/// A row of sitewide stats or of an artist's popularity.
+export function lbTrack(r) {
+    const rel = r?.caa_release_mbid;
+    return {
+        name: String(r?.track_name ?? r?.recording_name ?? ''),
+        artist: String(r?.artist_name || ''),
+        album: String(r?.release_name || ''),
+        url: r?.recording_mbid ? `${MB_HOME}recording/${r.recording_mbid}` : '',
+        image: caaRelease(rel, r?.caa_id),
+        listeners: r?.listen_count != null ? Number(r.listen_count) || 0 : r?.total_listen_count != null ? Number(r.total_listen_count) || 0 : null,
+        playcount: null, match: null,
+        duration: r?.length ? Math.round(r.length / 1000) : null,
+        coverXl: caaRelease(rel, r?.caa_id, 1200),
+        mbid: r?.recording_mbid || '',
+    };
+}
+/// A recording of /metadata/recording (LB Radio, tags).
+export function lbMetaTrack(mbid, m) {
+    const rel = m?.release || {};
+    return {
+        name: String(m?.recording?.name || ''),
+        artist: String(m?.artist?.name || ''),
+        album: String(rel.name || ''),
+        url: `${MB_HOME}recording/${mbid}`,
+        image: caaRelease(rel.caa_release_mbid, rel.caa_id),
+        listeners: null, playcount: null, match: null,
+        duration: m?.recording?.length ? Math.round(m.recording.length / 1000) : null,
+        coverXl: caaRelease(rel.caa_release_mbid, rel.caa_id, 1200),
+        mbid,
+        rg: rel.release_group_mbid || '',
+        artistMbid: list(m?.artist?.artists)[0]?.artist_mbid || '',
+    };
+}
+export function lbArtist(a) {
+    return {
+        name: String(a?.artist_name ?? a?.name ?? ''),
+        url: (a?.artist_mbid) ? `${LB_HOME}artist/${a.artist_mbid}` : '',
+        image: '',
+        listeners: a?.listen_count != null ? Number(a.listen_count) || 0 : null,
+        match: null,
+        mbid: a?.artist_mbid || '',
+    };
+}
+export function lbGroup(g) {
+    const rg = g?.release_group || g?.release || {};
+    return {
+        name: String(g?.release_group_name ?? rg.name ?? ''),
+        artist: String(g?.artist_name ?? g?.artist?.name ?? ''),
+        url: g?.release_group_mbid ? `${MB_HOME}release-group/${g.release_group_mbid}` : '',
+        image: caaRelease(g?.caa_release_mbid ?? rg.caa_release_mbid, g?.caa_id ?? rg.caa_id),
+        playcount: g?.listen_count != null ? Number(g.listen_count) || 0 : g?.total_listen_count != null ? Number(g.total_listen_count) || 0 : null,
+        mbid: g?.release_group_mbid || '',
+    };
+}
+
+/// The best of `found` for `name`: the same name first, else the first.
+export function pickNamed(found, name, key = 'name') {
+    const want = fold(name);
+    return list(found).find(x => fold(x?.[key]) === want) || list(found)[0] || null;
+}
+
+// ── asking ────────────────────────────────────────────────────────────
+
+/// fetch() with JSON back; `status` kept on the error for the retries.
+async function fetchJson(url, body) {
+    let r;
+    const init = body === undefined
+        ? { headers: { Accept: 'application/json' } }
+        : { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    try { r = await fetch(url, init); } catch (e) { throw new TypeError('unreachable'); }
+    const reset = Number(r.headers?.get?.('x-ratelimit-reset-in')) || 0;
+    const left = r.headers?.get?.('x-ratelimit-remaining');
+    if (!r.ok) {
+        const e = new Error(`HTTP ${r.status}`);
+        e.status = r.status;
+        e.resetIn = reset;
+        throw e;
+    }
+    const j = await r.json();
+    if (left != null && Number(left) <= 1 && reset) Object.defineProperty(j, '__slowFor', { value: reset * 1000, enumerable: false });
+    return j;
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/// One service's asks: paced, kept on disk, retried while busy.
+export function createAsker({ who, getJson = fetchJson, cache, pacer, keepFor = () => DAY, tries = 4, sleep = wait }) {
+    const flying = new Map();
+    /// `body`: asked by POST; `shrink(j)`: what of the answer is kept.
+    return async function get(url, { body, shrink } = {}) {
+        const key = body === undefined ? url : `${url}#${JSON.stringify(body)}`;
+        const hit = cache.get(key);
+        if (hit) return hit;
+        if (flying.has(key)) return flying.get(key);
+        const p = (async () => {
+            for (let i = 0; ; i++) {
+                await pacer.turn();
+                try {
+                    const raw = await getJson(url, body);
+                    if (raw?.__slowFor) pacer.hold(raw.__slowFor);
+                    const j = shrink ? shrink(raw) : raw;
+                    cache.set(key, j, keepFor(url));
+                    return j;
+                } catch (e) {
+                    if (e instanceof TypeError) throw new Error(say('offline', { who }));
+                    if (e.status === 404) return null;
+                    const busy = e.status === 503 || e.status === 429 || e.status === 502;
+                    if (busy && i < tries - 1) {
+                        const ms = Math.max(1500 * (i + 1), (e.resetIn || 0) * 1000);
+                        pacer.hold(ms);
+                        await sleep(0);
+                        continue;
+                    }
+                    if (busy) throw new Error(say('busy', { who }));
+                    const err = new Error(say('failed', { who, error: e.message || e }));
+                    err.status = e.status;
+                    throw err;
+                }
+            }
+        })().finally(() => flying.delete(key));
+        flying.set(key, p);
+        return p;
+    };
+}
+
+const qs = q => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v != null && v !== '') u.set(k, String(v));
+    return u.size ? `?${u}` : '';
+};
+const mbKeep = url => (/\/ws\/2\/(recording|artist|release-group|release)\?query=/.test(url) ? DAY : 7 * DAY);
+const lbKeep = url => (/stats\/sitewide\/recordings|lb-radio/.test(url) ? DAY : 7 * DAY);
+
+/// MusicBrainz's part, shared by both clients.
+function musicBrainz({ get }) {
+    const mb = (path, q = {}) => get(`${MB_API}${path}${qs({ ...q, fmt: 'json' })}`);
+    const paging = p => {
+        const limit = Math.min(Number(p.limit) || 50, 100);
+        const page = Number(p.page) || 1;
+        return { limit, offset: (page - 1) * limit, page };
+    };
+    const pagesOf = (count, pg) => Math.max(1, Math.min(Math.ceil((Number(count) || 0) / pg.limit), 20));
+
+    const artistCache = new Map();
+    async function artistOf(name) {
+        const k = fold(name);
+        if (artistCache.has(k)) return artistCache.get(k);
+        const j = await mb('artist', { query: `artist:"${luc(name)}"`, limit: 10 });
+        const a = pickNamed(j?.artists, name);
+        if (!a) throw nothing('MusicBrainz');
+        artistCache.set(k, a);
+        return a;
+    }
+
+    return {
+        mb, paging, pagesOf, artistOf,
+        async searchTracks(p) {
+            // A hundred a page: the order is made here, of what came.
+            const pg = paging({ ...p, limit: 100 });
+            const words = searchWords(p.track);
+            const ask = query => mb('recording', { query, limit: pg.limit, offset: pg.offset });
+            let j = words.length ? await ask(fieldedQuery(queryWords(p.track), 'recording', ' AND video:false')) : null;
+            // Words in neither a title nor a name (an album's, a typo): as typed.
+            if (!list(j?.recordings).length) j = await ask(p.track);
+            const found = rankFound(words, list(j?.recordings), r => r?.title, r => creditName(r?.['artist-credit']), r => list(r?.releases).length);
+            return { items: uniqueTracks(found.map(mbTrack)), pages: pagesOf(j?.count, pg) };
+        },
+        async searchArtists(p) {
+            const pg = paging(p);
+            const j = await mb('artist', { query: p.artist, limit: pg.limit, offset: pg.offset });
+            return { items: list(j?.artists).map(mbArtist), pages: pagesOf(j?.count, pg) };
+        },
+        async searchAlbums(p) {
+            const pg = paging(p);
+            const words = searchWords(p.album);
+            const ask = query => mb('release-group', { query, limit: pg.limit, offset: pg.offset });
+            let j = words.length ? await ask(fieldedQuery(queryWords(p.album), 'releasegroup')) : null;
+            if (!list(j?.['release-groups']).length) j = await ask(p.album);
+            const found = rankFound(words, list(j?.['release-groups']), g => g?.title, g => creditName(g?.['artist-credit']), g => list(g?.releases).length);
+            return { items: found.map(g => mbGroup(g)), pages: pagesOf(j?.count, pg) };
+        },
+        /// An artist's albums, the newest first.
+        async artistAlbums(p) {
+            const a = await artistOf(p.artist);
+            const j = await mb('release-group', { artist: a.id, type: 'album', limit: 100 });
+            const items = list(j?.['release-groups']).filter(g => !list(g?.['secondary-types']).length)
+                .map(g => mbGroup(g, { artist: a.name }))
+                .sort((x, y) => String(y.year).localeCompare(String(x.year)));
+            return { items, pages: 1 };
+        },
+        /// An artist's tracks from its official albums, as MusicBrainz's
+        /// search ranks them (not by popularity: MusicBrainz has none).
+        async artistTracks(p) {
+            const a = await artistOf(p.artist);
+            const pg = paging(p);
+            const j = await mb('recording', { query: `arid:${a.id} AND status:official AND primarytype:album AND video:false`, limit: pg.limit, offset: pg.offset });
+            return { items: uniqueTracks(list(j?.recordings).map(mbTrack)), pages: pagesOf(j?.count, pg) };
+        },
+        async artistInfo(p) {
+            const a = await artistOf(p.artist);
+            const j = await mb(`artist/${a.id}`, { inc: 'tags' });
+            const tags = list(j?.tags).filter(t => t.count > 0).sort((x, y) => y.count - x.count).map(t => t.name);
+            return { items: [], pages: 1, artist: mbArtist(j || a), tags, similar: [], mbid: a.id };
+        },
+        /// An album's track list: its official release with the most common shape.
+        async albumInfo(p) {
+            const found = await mb('release-group', { query: `releasegroup:"${luc(p.album)}" AND artist:"${luc(p.artist)}"`, limit: 10 });
+            let g = pickNamed(found?.['release-groups'], p.album, 'title');
+            if (!g) g = pickNamed((await mb('release-group', { query: `${p.artist} ${p.album}`, limit: 10 }))?.['release-groups'], p.album, 'title');
+            if (!g) throw nothing('MusicBrainz');
+            const rj = await mb('release', { 'release-group': g.id, inc: 'recordings artist-credits', status: 'official', limit: 25 });
+            const rels = list(rj?.releases);
+            const rel = rels.find(r => r?.country === 'XW') || rels.find(r => list(r?.media).every(m => /CD|Digital/.test(m?.format || ''))) || rels[0];
+            if (!rel) throw nothing('MusicBrainz', 'noTrackList');
+            const head = mbGroup(g);
+            let n = 0;
+            const items = [];
+            for (const m of list(rel.media)) {
+                for (const t of list(m?.tracks)) {
+                    n++;
+                    items.push({
+                        name: String(t?.title || t?.recording?.title || ''),
+                        artist: creditName(t?.['artist-credit']) || head.artist,
+                        album: head.name,
+                        url: t?.recording?.id ? `${MB_HOME}recording/${t.recording.id}` : '',
+                        image: head.image, coverXl: caaGroup(g.id, 500),
+                        listeners: null, playcount: null, match: null,
+                        duration: t?.length ? Math.round(t.length / 1000) : null,
+                        trackNumber: n,
+                        mbid: t?.recording?.id || '',
+                    });
+                }
+            }
+            return { items, pages: 1, album: head, tags: list(g?.tags).map(t => t.name).filter(Boolean) };
+        },
+        /// A track's cover, for a row that came without one.
+        async trackInfo(p) {
+            const j = await mb('recording', { query: `recording:"${luc(p.track)}" AND artist:"${luc(p.artist)}"`, limit: 5 });
+            const r = pickNamed(list(j?.recordings), p.track, 'title');
+            if (!r) throw nothing('MusicBrainz');
+            const v = mbTrack(r);
+            return { items: [v], pages: 1, image: v.image };
+        },
+    };
+}
+
+/// The genre chips of Discovery's Genre view, in this order.
+export const GENRE_CHIPS = ['pop', 'hip-hop', 'rock', 'electronic', 'dance', 'rnb', 'indie', 'alternative', 'metal', 'punk',
+    'jazz', 'classical', 'soul', 'funk', 'blues', 'folk', 'country', 'reggae', 'latin', 'ambient', 'soundtrack'];
+
+/// Discovery's genre chips in MusicBrainz's genre names (its tags).
+export const LB_TAGS = {
+    'hip-hop': 'hip hop', rnb: 'r&b', alternative: 'alternative rock', soul: 'soul', soundtrack: 'soundtrack',
+    asian: 'k-pop', african: 'afrobeats', kids: "children's music", dance: 'dance', electronic: 'electronic',
+};
+export const lbTagOf = tag => LB_TAGS[String(tag ?? '').trim().toLowerCase()] || String(tag ?? '').trim().toLowerCase();
+
+// ── the clients ───────────────────────────────────────────────────────
+
+/// Discovery's countries (by the names the page keeps) → the ISO code
+/// MusicBrainz searches by, and the name MusicBrainz gives the area.
+export const COUNTRY_CODES = {
+    'United States': ['US', 'United States'], 'United Kingdom': ['GB', 'United Kingdom'], Germany: ['DE', 'Germany'],
+    France: ['FR', 'France'], 'Russian Federation': ['RU', 'Russia'], Ukraine: ['UA', 'Ukraine'], Belarus: ['BY', 'Belarus'],
+    Kazakhstan: ['KZ', 'Kazakhstan'], Poland: ['PL', 'Poland'], Italy: ['IT', 'Italy'], Spain: ['ES', 'Spain'],
+    Portugal: ['PT', 'Portugal'], Netherlands: ['NL', 'Netherlands'], Belgium: ['BE', 'Belgium'], Sweden: ['SE', 'Sweden'],
+    Norway: ['NO', 'Norway'], Finland: ['FI', 'Finland'], Denmark: ['DK', 'Denmark'], 'Czech Republic': ['CZ', 'Czechia'],
+    Austria: ['AT', 'Austria'], Switzerland: ['CH', 'Switzerland'], Ireland: ['IE', 'Ireland'], Greece: ['GR', 'Greece'],
+    Turkey: ['TR', 'Türkiye'], Israel: ['IL', 'Israel'], Canada: ['CA', 'Canada'], Mexico: ['MX', 'Mexico'],
+    Brazil: ['BR', 'Brazil'], Argentina: ['AR', 'Argentina'], Chile: ['CL', 'Chile'], Colombia: ['CO', 'Colombia'],
+    Japan: ['JP', 'Japan'], 'Korea, Republic of': ['KR', 'South Korea'], China: ['CN', 'China'], India: ['IN', 'India'],
+    Indonesia: ['ID', 'Indonesia'], Philippines: ['PH', 'Philippines'], Australia: ['AU', 'Australia'],
+    'New Zealand': ['NZ', 'New Zealand'], 'South Africa': ['ZA', 'South Africa'],
+};
+const AREA_ALIASES = { turkey: 'türkiye', 'czech republic': 'czechia', 'korea, republic of': 'south korea', 'russian federation': 'russia' };
+const areaKey = s => { const k = String(s ?? '').trim().toLowerCase(); return AREA_ALIASES[k] || k; };
+
+/// What each catalogue can show; the page dims the rest.
+export const CAPS = {
+    listenbrainz: { world: true, country: true, genre: true, genreAlbums: true, similar: true },
+    musicbrainz: { world: false, country: false, genre: false, genreAlbums: false, similar: false },
+};
+
+/// MusicBrainz: the catalogue only.
+export function createMusicBrainzClient({
+    getJson = fetchJson, now = () => Date.now(), sleep = wait,
+    cache = createDiskCache({ key: MB_CACHE_STORE, now }), pacer = createPacer({ gap: 1100, now }),
+} = {}) {
+    const get = createAsker({ who: 'MusicBrainz', getJson, cache, pacer, keepFor: mbKeep, sleep });
+    const M = musicBrainz({ get });
+    const noCharts = () => { throw cannot(say('mbNoCharts')); };
+    const noSimilar = () => { throw cannot(say('mbNoSimilar')); };
+    const METHODS = {
+        'chart.gettoptracks': noCharts, 'chart.gettopartists': noCharts,
+        'tag.gettoptracks': noCharts, 'tag.gettopartists': noCharts, 'tag.gettopalbums': noCharts,
+        'geo.gettoptracks': noCharts, 'geo.gettopartists': noCharts,
+        'track.search': M.searchTracks, 'artist.search': M.searchArtists, 'album.search': M.searchAlbums,
+        'artist.gettoptracks': M.artistTracks, 'artist.gettopalbums': M.artistAlbums,
+        'artist.getsimilar': noSimilar, 'track.getsimilar': noSimilar,
+        'artist.getinfo': M.artistInfo, 'album.getinfo': M.albumInfo, 'track.getinfo': M.trackInfo,
+    };
+    return {
+        id: 'musicbrainz', caps: CAPS.musicbrainz,
+        async call(method, params = {}) {
+            const fn = METHODS[String(method).toLowerCase()];
+            return fn ? fn(params || {}) : { items: [], pages: 1 };
+        },
+        forget: () => cache.clear(),
+    };
+}
+
+/// ListenBrainz, with MusicBrainz for search, artist info and albums.
+export function createListenBrainzClient({
+    getJson = fetchJson, now = () => Date.now(), sleep = wait,
+    cache = createDiskCache({ key: LB_CACHE_STORE, now }),
+    mbCache = createDiskCache({ key: MB_CACHE_STORE, now }),
+    pacer = createPacer({ gap: 350, now }), mbPacer = createPacer({ gap: 1100, now }),
+    range = 'week',
+} = {}) {
+    const lbGet = createAsker({ who: 'ListenBrainz', getJson, cache, pacer, keepFor: lbKeep, sleep });
+    const M = musicBrainz({ get: createAsker({ who: 'MusicBrainz', getJson, cache: mbCache, pacer: mbPacer, keepFor: mbKeep, sleep }) });
+    const lb = (path, q = {}, o) => lbGet(`${LB_API}${path}${qs(q)}`, o);
+
+    /// Recordings by their ids, with names, artist and cover (50 an ask).
+    async function recordings(mbids) {
+        const out = [];
+        const ids = [...new Set(list(mbids).filter(Boolean))];
+        for (let i = 0; i < ids.length; i += 50) {
+            const part = ids.slice(i, i + 50);
+            const j = await lb('metadata/recording/', { recording_mbids: part.join(','), inc: 'artist release' });
+            for (const id of part) if (j?.[id]) out.push(lbMetaTrack(id, j[id]));
+        }
+        return out.filter(t => t.name);
+    }
+    const slice = (all, p) => {
+        const limit = Number(p.limit) || 50;
+        const page = Number(p.page) || 1;
+        return { items: all.slice((page - 1) * limit, page * limit), pages: Math.max(1, Math.ceil(all.length / limit)) };
+    };
+    const statsPage = async (kind, p, shape, key) => {
+        const limit = Math.min(Number(p.limit) || 50, 100);
+        const page = Number(p.page) || 1;
+        const j = await lb(`stats/sitewide/${kind}`, { count: limit, offset: (page - 1) * limit, range });
+        const pl = j?.payload || {};
+        const total = Number(pl[`total_${key}_count`]) || 0;
+        return { items: list(pl[kind.replace('-', '_')]).map(shape), pages: Math.max(1, Math.min(Math.ceil(total / limit), 10)) };
+    };
+    /// The world's tracks: the week's 500 most played, at most PER_ARTIST
+    /// of one artist (a new album's fans otherwise fill the whole chart:
+    /// Anton 10.12, BTS ARIRANG), then paged.
+    let world = null, worldAt = 0;
+    async function worldTracks(p) {
+        if (!world || now() - worldAt > 6 * 3600e3) {
+            worldAt = now();
+            const j = await lb('stats/sitewide/recordings', { count: 500, offset: 0, range });
+            world = spread(uniqueTracks(list(j?.payload?.recordings).map(lbTrack)));
+        }
+        return slice(world, p);
+    }
+    /// A genre's popular tracks: LB Radio's tag pool, the most played part.
+    const tagCache = new Map();
+    async function tagTracks(tag) {
+        const k = fold(tag);
+        if (tagCache.has(k)) return tagCache.get(k);
+        const j = await lb('lb-radio/tags', { tag: lbTagOf(tag), operator: 'or', pop_begin: 60, pop_end: 100, count: 100 });
+        const rows = list(j).sort((a, b) => (Number(b.percent) || 0) - (Number(a.percent) || 0));
+        const items = await recordings(rows.map(r => r.recording_mbid));
+        if (!items.length) throw nothing('ListenBrainz', 'noTag', { tag });
+        tagCache.set(k, items);
+        return items;
+    }
+    /// A search for tracks: ListenBrainz's own (canonical recordings, one a
+    /// song; "artist title" in any order, typos forgiven), the most listened
+    /// first among equal answers; MusicBrainz's when it has nothing.
+    async function searchTracks(p) {
+        let rows = [];
+        try { rows = list(await lbGet(`${LB_LABS}recording-search/json${qs({ query: p.track })}`)).filter(r => r?.recording_mbid && r.recording_name); } catch (_) {}
+        if (!rows.length) return M.searchTracks(p);
+        const counts = new Map();
+        try {
+            const ids = [...new Set(rows.map(r => r.recording_mbid))];
+            for (let i = 0; i < ids.length; i += 200) {
+                const j = await lb('popularity/recording', {}, { body: { recording_mbids: ids.slice(i, i + 200) } });
+                for (const r of list(j)) if (r?.recording_mbid) counts.set(r.recording_mbid, Number(r.total_listen_count) || 0);
+            }
+        } catch (_) {}
+        const found = rankFound(searchWords(p.track), rows, r => r.recording_name, r => r.artist_credit_name, r => counts.get(r.recording_mbid) || 0);
+        const front = (rel, size) => (rel ? `${CAA}release/${rel}/front-${size}` : '');
+        const items = found.map(r => ({
+            ...lbTrack({ ...r, artist_name: r.artist_credit_name, total_listen_count: counts.get(r.recording_mbid) || null }),
+            image: front(r.release_mbid, 250), coverXl: front(r.release_mbid, 1200),
+        }));
+        return slice(uniqueTracks(items), p);
+    }
+    const groupKey = t => t.rg || `${fold(t.artist)}\u0001${fold(t.album)}`;
+
+    // An artist's popular recordings: the answer can be a megabyte; the
+    // first 150 rows are kept.
+    const KEEP_REC = ['recording_name', 'artist_name', 'release_name', 'caa_release_mbid', 'caa_id', 'recording_mbid', 'total_listen_count', 'length'];
+    const shrinkRows = (j, keep, n = 150) => list(j).slice(0, n).map(r => Object.fromEntries(keep.filter(k => r?.[k] != null).map(k => [k, r[k]])));
+    const topRecordings = mbid => lb(`popularity/top-recordings-for-artist/${mbid}`, {}, { shrink: j => shrinkRows(j, KEEP_REC) });
+
+    /// The most played artists on ListenBrainz with their country, once a
+    /// week: big countries' stars, whom a search by country may miss.
+    async function globalArtists() {
+        const s = await lb('stats/sitewide/artists', { count: 500, range: 'year' }, {
+            shrink: j => ({ payload: { artists: list(j?.payload?.artists).map(a => ({ artist_mbid: a.artist_mbid, artist_name: a.artist_name })) } }),
+        });
+        const all = list(s?.payload?.artists).filter(a => a.artist_mbid);
+        const out = [];
+        for (let i = 0; i < all.length; i += 50) {
+            const part = all.slice(i, i + 50).map(a => a.artist_mbid);
+            const m = await lb('metadata/artist/', { artist_mbids: part.join(',') }, {
+                shrink: j => list(j).map(a => ({ artist_mbid: a.artist_mbid || a.mbid, name: a.name, area: a.area || '' })),
+            });
+            out.push(...list(m));
+        }
+        return out;
+    }
+    /// A country's artists: those MusicBrainz places there (tagged ones,
+    /// up to 500), and the world's most played from there; ranked by
+    /// their listens on ListenBrainz.
+    const countryCache = new Map();
+    async function countryArtists(country) {
+        const [code, area] = COUNTRY_CODES[country] || [];
+        if (!code) throw cannot(say('noCountry', { country }));
+        if (countryCache.has(code)) return countryCache.get(code);
+        const pool = new Map();
+        for (let off = 0; off < 500; off += 100) {
+            const j = await M.mb('artist', { query: `country:${code} AND tag:*`, limit: 100, offset: off });
+            for (const a of list(j?.artists)) if (a?.id) pool.set(a.id, a.name);
+            if (off + 100 >= (Number(j?.count) || 0)) break;
+        }
+        try {
+            for (const a of await globalArtists()) if (a.artist_mbid && areaKey(a.area) === areaKey(area)) pool.set(a.artist_mbid, a.name);
+        } catch (_) {}
+        const ids = [...pool.keys()];
+        const counts = new Map();
+        for (let i = 0; i < ids.length; i += 200) {
+            const part = ids.slice(i, i + 200);
+            const j = await lb('popularity/artist', {}, { body: { artist_mbids: part } });
+            for (const r of list(j)) if (r?.artist_mbid) counts.set(r.artist_mbid, Number(r.total_listen_count) || 0);
+        }
+        const items = ids.filter(id => counts.get(id) > 0).sort((a, b) => counts.get(b) - counts.get(a)).slice(0, 100)
+            .map(id => ({ ...lbArtist({ artist_mbid: id, name: pool.get(id) }), listeners: counts.get(id) }));
+        if (!items.length) throw nothing('ListenBrainz', 'noCountryArtists', { country });
+        countryCache.set(code, items);
+        return items;
+    }
+    /// A country's tracks: its 15 most played artists, their 4 best each,
+    /// taken in rounds so no artist fills the top.
+    async function countryTracks(country) {
+        const arts = (await countryArtists(country)).slice(0, 15);
+        const lists = [];
+        for (const a of arts) lists.push(list(await topRecordings(a.mbid)).slice(0, 4).map(lbTrack));
+        const out = [];
+        for (let i = 0; i < 4; i++) for (const l of lists) if (l[i]) out.push(l[i]);
+        return out;
+    }
+
+    /// What MusicBrainz answers in place of a list ListenBrainz refused.
+    const LB_REFUSED_TO_MB = { 'artist.gettoptracks': 'artistTracks', 'artist.gettopalbums': 'artistAlbums' };
+    const METHODS = {
+        'chart.gettoptracks': p => worldTracks(p),
+        'chart.gettopartists': p => statsPage('artists', p, lbArtist, 'artist'),
+        'geo.gettoptracks': async p => slice(await countryTracks(p.country), p),
+        'geo.gettopartists': async p => slice(await countryArtists(p.country), p),
+        'tag.gettoptracks': async p => slice(await tagTracks(p.tag), p),
+        'tag.gettopartists': async p => {
+            const seen = new Map();
+            for (const t of await tagTracks(p.tag)) {
+                const k = fold(t.artist);
+                if (k && !seen.has(k)) seen.set(k, { name: t.artist, url: t.artistMbid ? `${LB_HOME}artist/${t.artistMbid}` : '', image: '', listeners: null, match: null, mbid: t.artistMbid });
+            }
+            return { items: [...seen.values()], pages: 1 };
+        },
+        'tag.gettopalbums': async p => {
+            const seen = new Map();
+            for (const t of await tagTracks(p.tag)) {
+                const k = groupKey(t);
+                if (t.album && !seen.has(k)) seen.set(k, { name: t.album, artist: t.artist, url: t.rg ? `${MB_HOME}release-group/${t.rg}` : '', image: t.image, playcount: null, mbid: t.rg });
+            }
+            return { items: [...seen.values()], pages: 1 };
+        },
+        'track.search': searchTracks, 'artist.search': M.searchArtists, 'album.search': M.searchAlbums,
+        'artist.gettoptracks': async p => {
+            const a = await M.artistOf(p.artist);
+            return slice(list(await topRecordings(a.id)).map(lbTrack), p);
+        },
+        'artist.gettopalbums': async p => {
+            const a = await M.artistOf(p.artist);
+            const all = list(await lb(`popularity/top-release-groups-for-artist/${a.id}`)).map(lbGroup)
+                .map(g => ({ ...g, artist: g.artist || a.name }));
+            return all.length ? slice(all, p) : M.artistAlbums(p);
+        },
+        'artist.getsimilar': async p => {
+            const a = await M.artistOf(p.artist);
+            const j = await lbGet(`${LB_LABS}similar-artists/json${qs({ artist_mbids: a.id, algorithm: LB_SIMILAR_ALGO })}`);
+            const rows = list(j).filter(x => x?.artist_mbid && x.artist_mbid !== a.id);
+            const top = Number(rows[0]?.score) || 1;
+            return {
+                items: rows.slice(0, Number(p.limit) || 60).map(x => ({ ...lbArtist({ artist_mbid: x.artist_mbid, name: x.name }), match: Math.min(1, (Number(x.score) || 0) / top) })),
+                pages: 1,
+            };
+        },
+        'track.getsimilar': async p => {
+            const a = await M.artistOf(p.artist);
+            const j = await lb(`lb-radio/artist/${a.id}`, { mode: 'easy', max_similar_artists: 12, max_recordings_per_artist: 6, pop_begin: 0, pop_end: 100 });
+            const ids = [];
+            // The seed artist's own tracks after the others', mixed in rounds.
+            const groups = Object.entries(j || {}).sort(([x], [y]) => (x === a.id) - (y === a.id)).map(([, v]) => list(v));
+            for (let i = 0; groups.some(g => g[i]); i++) for (const g of groups) if (g[i]) ids.push(g[i].recording_mbid);
+            const items = (await recordings(ids)).filter(t => fold(t.name) !== fold(p.track));
+            return { items: items.slice(0, Math.min(Number(p.limit) || 50, 100)), pages: 1 };
+        },
+        'artist.getinfo': M.artistInfo,
+        'album.getinfo': M.albumInfo,
+        'track.getinfo': M.trackInfo,
+    };
+    return {
+        id: 'listenbrainz', caps: CAPS.listenbrainz,
+        async call(method, params = {}) {
+            const m = String(method).toLowerCase();
+            const fn = METHODS[m];
+            if (!fn) return { items: [], pages: 1 };
+            try {
+                return await fn(params || {});
+            } catch (e) {
+                // ListenBrainz shuts some lists to anonymous asks (401/403):
+                // an artist's tracks and albums come from MusicBrainz then
+                // (Anton 9.12), the rest says so in words.
+                if (e?.status !== 401 && e?.status !== 403) throw e;
+                const alt = LB_REFUSED_TO_MB[m];
+                if (alt) return M[alt](params || {});
+                throw cannot(say('lbAuth', { status: e.status }));
+            }
+        },
+        forget: () => { cache.clear(); mbCache.clear(); },
+    };
+}
