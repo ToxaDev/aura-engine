@@ -1,0 +1,19 @@
+[package]
+name = "aura-songname"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Any line of text (a file name, a pasted YouTube title, a hand-typed query) to artist and song title, junk taken off"
+publish = false
+# Built from the app's workspace (desktop-app/src-tauri), like aura-core.
+workspace = "../../desktop-app/src-tauri"
+
+[dependencies]
+aura-rules = { path = "../aura-rules" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[features]
+# Parsed and the catalog types are always JSON now (the rules answer in it);
+# the feature stays so the app's dependency line holds.
+serde = []
