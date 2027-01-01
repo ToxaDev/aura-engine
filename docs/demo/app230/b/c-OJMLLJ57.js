@@ -1,0 +1,1 @@
+var i="auraLibMovesSeq";async function f(t,a,r=globalThis.localStorage){let s=Number(r?.getItem(i))||0,o=await t("lib_moves",{since:s});if(o&&o.seq<s&&(o=await t("lib_moves",{since:0})),!o)return 0;let n=0;for(let e of o.moves||[])e.from&&e.to&&e.from!==e.to&&(n+=a(new Map([[e.from,e.to]]))||0);return r?.setItem(i,String(o.seq||0)),n}export{i as a,f as b};

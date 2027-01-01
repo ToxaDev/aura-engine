@@ -1,0 +1,12 @@
+[package]
+name = "aura-rules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The app's rules (what to download, which copy is the track, how files are named) in JavaScript, run by an embedded engine: they change with an interface update, not a new build"
+publish = false
+workspace = "../../desktop-app/src-tauri"
+
+[dependencies]
+rquickjs = "0.9"
+serde_json = "1.0"

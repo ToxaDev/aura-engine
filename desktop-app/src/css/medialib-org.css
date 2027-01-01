@@ -1,0 +1,111 @@
+/* The library's Organizer (Anton's design, local/tmp/organizer/organizer-mock.html):
+   the tabs (Sort library · Duplicates · History), the folder and Analyze, the
+   job's bars, the plan's totals, chips and albums with each file's old and new
+   place and tags. Colours and the mono font are the Duplicates page's. */
+
+.ml-orgp { display: flex; flex-direction: column; gap: 10px; min-height: 0; height: 100%; }
+.ml-og-tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(14, 165, 233, 0.15); flex: none; }
+.ml-og-tab {
+    padding: 7px 14px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer;
+    font: 600 10px var(--dp-mono); letter-spacing: 1.5px; text-transform: uppercase; color: #64748b;
+}
+.ml-og-tab.on { color: #e0f2fe; border-bottom-color: #38bdf8; }
+.ml-og-tab i { font-style: normal; margin-left: 6px; color: var(--dp-amb); }
+.ml-og-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ml-og-body > .ml-dupp { flex: 1; min-height: 0; }
+
+.ml-og-sort { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+.ml-og-form { border: 1px solid rgba(14, 165, 233, 0.22); border-radius: 10px; padding: 10px 12px; background: rgba(14, 165, 233, 0.025); flex: none; }
+.ml-og-row { display: flex; align-items: center; gap: 10px; }
+.ml-og-sel { max-width: 520px; }
+.ml-og-hint { font: 11px var(--dp-mono); color: #94a3b8; margin-top: 6px; }
+.ml-og-stop[hidden] { display: none; }
+/* Analyze and Stop: a full, steady target (Anton 08.12: Analyze took the press
+   only here and there). Above whatever the row's neighbours draw; the words
+   inside take no press of their own. */
+.ml-og-go, .ml-og-stop { position: relative; z-index: 2; height: 30px; min-width: 96px; padding: 0 16px; justify-content: center; border-radius: 15px; }
+.ml-og-go *, .ml-og-stop * { pointer-events: none; }
+
+.ml-og-job { border: 1px solid rgba(14, 165, 233, 0.22); border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; flex: none; }
+.ml-og-job[hidden] { display: none; }
+.ml-og-job.err { border-color: rgba(248, 113, 113, 0.6); }
+.ml-og-jl { font-size: 12px; color: #e2e8f0; display: flex; }
+.ml-og-eta { margin-left: auto; font: 11px var(--dp-mono); color: #94a3b8; }
+.ml-og-bar { height: 5px; border-radius: 3px; background: #0f172a; overflow: hidden; }
+.ml-og-bar i { display: block; height: 100%; background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+
+.ml-og-plan { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+.ml-og-note { color: #94a3b8; font-size: 13px; padding: 18px 4px; max-width: 760px; line-height: 1.5; }
+.ml-og-made { font: 10px var(--dp-mono); color: #64748b; }
+.ml-og-kpis { display: flex; gap: 12px; flex-wrap: wrap; flex: none; }
+.ml-og-kpi { border: 1px solid rgba(14, 165, 233, 0.22); border-radius: 10px; padding: 8px 14px; min-width: 130px; }
+.ml-og-kpi b { display: block; font-size: 20px; font-weight: 300; color: #e0f2fe; }
+.ml-og-kpi span { font: 600 8px var(--dp-mono); letter-spacing: 1.5px; color: #64748b; text-transform: uppercase; }
+.ml-og-kpi.ok b { color: var(--dp-grn); }
+.ml-og-kpi.chk b { color: var(--dp-amb); }
+.ml-og-kpi.unk b { color: #94a3b8; }
+.ml-og-chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: none; }
+.ml-og-q {
+    flex: 0 0 240px; height: 28px; border-radius: 8px; padding: 0 10px; color: #e2e8f0;
+    border: 1px solid rgba(14, 165, 233, 0.3); background: rgba(2, 6, 23, 0.55); font: inherit; font-size: 12px;
+}
+.ml-og-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 9px; padding-right: 4px; }
+.ml-og-alb { border: 1px solid rgba(14, 165, 233, 0.22); border-radius: 10px; background: rgba(14, 165, 233, 0.025); flex: none; }
+.ml-og-alb.check { border-color: rgba(251, 191, 36, 0.35); }
+.ml-og-ah { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-bottom: 1px solid rgba(14, 165, 233, 0.12); }
+.ml-og-ai { flex: 1; min-width: 0; }
+.ml-og-ai .t { color: #e2e8f0; font-weight: 600; }
+.ml-og-ai .s { color: #64748b; font-size: 12px; margin-top: 2px; }
+.ml-og-conf { font: 700 10px var(--dp-mono); border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+.ml-og-conf.g { color: var(--dp-grn); border: 1px solid rgba(74, 222, 128, 0.45); }
+.ml-og-conf.a { color: var(--dp-amb); border: 1px solid rgba(251, 191, 36, 0.5); }
+.ml-og-conf.u { color: #94a3b8; border: 1px solid #475569; }
+.ml-og-mv { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 8px; align-items: center; padding: 5px 12px; font: 11.5px var(--dp-mono); }
+.ml-og-mv .o { color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ml-og-mv .n { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ml-og-mv .n em { font-style: normal; color: #38bdf8; }
+.ml-og-mv .ar { color: #475569; text-align: center; }
+.ml-og-tg { padding: 0 12px 8px; font: 11px var(--dp-mono); color: #94a3b8; display: flex; gap: 14px; flex-wrap: wrap; }
+.ml-og-tg b { color: #64748b; font-weight: 400; }
+.ml-og-tg s { color: #64748b; }
+.ml-og-tg .nw { color: var(--dp-grn); }
+.ml-og-tg .via { color: #475569; margin-left: auto; }
+.ml-og-others { padding: 4px 12px 9px; font-size: 12px; color: #94a3b8; }
+.ml-og-others .lbl { color: var(--dp-amb); }
+.ml-og-more { margin: 4px 12px 8px; align-self: flex-start; }
+.ml-og-foot { font-size: 12px; color: #94a3b8; border-top: 1px solid rgba(14, 165, 233, 0.22); padding-top: 8px; flex: none; }
+/* Move as found (asked once), the question itself, the report's numbers as
+   buttons, a moved file and a file left by a problem, and the History list
+   (Anton 08.12: sorted as it goes). */
+.ml-og-move { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #cbd5e1; cursor: pointer; user-select: none; }
+/* Locked while the work goes on: read once, at Analyze. */
+.ml-og-move.off { opacity: 0.5; cursor: default; }
+.ml-og-move.off input { cursor: default; }
+/* Move a finished plan's sure albums; one album's own button on its card. */
+.ml-og-moverow { margin: 10px 0 4px; }
+.ml-og-moveall { height: 32px; padding: 0 18px; border-radius: 16px; justify-content: center; }
+.ml-og-ah .ml-og-moveone { min-width: 0; height: 26px; padding: 0 12px; font-size: 11px; border-radius: 13px; white-space: nowrap; }
+
+.ml-og-move input { accent-color: #38bdf8; width: 14px; height: 14px; margin: 0; cursor: pointer; }
+.ml-og-ask { margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 8px; background: rgba(14, 165, 233, 0.07); display: flex; flex-direction: column; gap: 10px; }
+.ml-og-ask[hidden] { display: none; }
+.ml-og-asktxt { font-size: 13px; line-height: 1.5; color: #e2e8f0; max-width: 820px; }
+.ml-og-tidy:empty { display: none; }
+.ml-og-left { font: 11px var(--dp-mono); color: #94a3b8; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+.ml-og-left[hidden] { display: none; }
+.ml-og-rep { display: flex; flex-direction: column; gap: 6px; flex: none; }
+button.ml-og-kpi { background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+button.ml-og-kpi:hover:not(:disabled) { border-color: rgba(56, 189, 248, 0.6); background: rgba(14, 165, 233, 0.06); }
+button.ml-og-kpi:disabled { cursor: default; }
+button.ml-og-kpi.on { border-color: #38bdf8; background: rgba(14, 165, 233, 0.12); }
+.ml-og-mv .st { margin-left: 10px; font: 600 9px var(--dp-mono); letter-spacing: 1px; white-space: nowrap; }
+.ml-og-mv .st.ok { color: var(--dp-grn); }
+.ml-og-mv .st.bad { color: var(--dp-amb); white-space: normal; }
+.ml-og-mv.done .o { color: #64748b; }
+.ml-og-hist { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; flex: 1; }
+.ml-og-hr { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid rgba(14, 165, 233, 0.18); border-radius: 8px; }
+.ml-og-hr .ml-og-ai { flex: 1; min-width: 0; }
+.ml-og-hr .t { color: #e2e8f0; font-size: 13px; }
+.ml-og-hr .s { color: #64748b; font-size: 11.5px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-og-hr.off { opacity: 0.55; }
+.ml-og-mv:has(> .st) { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) auto; }

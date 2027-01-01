@@ -1,0 +1,74 @@
+# Written after the rules were tuned on corpus.tsv. First run, rules untouched: 65/70.
+# Then fixed: "Sessions", Eurovision, a year as a third tail, a quoted title before " - ".
+# Left as misses on purpose: "(Ukraine)" (a country is not junk by rule).
+# input	artist	title	version (;)	featuring (;)
+Måneskin - ZITTI E BUONI (Official Video – Sanremo 2021)	Måneskin	ZITTI E BUONI		
+Rammstein - Du Hast (Official Video)	Rammstein	Du Hast		
+Rammstein - Sonne (Live from Madison Square Garden)	Rammstein	Sonne	Live from Madison Square Garden	
+Michael Jackson - Billie Jean (Official Video)	Michael Jackson	Billie Jean		
+Michael Jackson - Billie Jean (Single Version) [Audio]	Michael Jackson	Billie Jean		
+Whitney Houston - I Will Always Love You (Official 4K Video)	Whitney Houston	I Will Always Love You		
+Coolio - Gangsta's Paradise (feat. L.V.) [Official Music Video]	Coolio	Gangsta's Paradise		L.V.
+Eminem - Mockingbird [Official Music Video]	Eminem	Mockingbird		
+Dr. Dre - Still D.R.E. ft. Snoop Dogg	Dr. Dre	Still D.R.E.		Snoop Dogg
+2Pac - California Love (Remix) ft. Dr. Dre	2Pac	California Love	Remix	Dr. Dre
+50 Cent - In Da Club (Official Music Video)	50 Cent	In Da Club		
+Kendrick Lamar - Not Like Us	Kendrick Lamar	Not Like Us		
+SZA - Kill Bill (Audio)	SZA	Kill Bill		
+Sabrina Carpenter - Espresso (Official Video)	Sabrina Carpenter	Espresso		
+Hozier – Too Sweet (Official Lyric Video)	Hozier	Too Sweet		
+Benson Boone - Beautiful Things (Official Music Video)	Benson Boone	Beautiful Things		
+Teddy Swims - Lose Control (The Village Sessions)	Teddy Swims	Lose Control	The Village Sessions	
+Miley Cyrus - Flowers (Official Video)	Miley Cyrus	Flowers		
+Harry Styles - As It Was (Official Video)	Harry Styles	As It Was		
+Glass Animals - Heat Waves (Official Video)	Glass Animals	Heat Waves		
+Мираж - Музыка нас связала (1987)	Мираж	Музыка нас связала		
+Земфира - Искала (Live)	Земфира	Искала	Live	
+Сплин – Романс (Official video)	Сплин	Романс		
+Кино - Звезда по имени Солнце (Remastered 2020)	Кино	Звезда по имени Солнце		
+Наутилус Помпилиус - Я хочу быть с тобой (OST Брат)	Наутилус Помпилиус	Я хочу быть с тобой		
+Ласковый май - Белые розы | Песни 90-х	Ласковый май	Белые розы		
+Макс Корж - Малый повзрослел (official video)	Макс Корж	Малый повзрослел		
+Jony - Комета (Премьера клипа 2019)	Jony	Комета		
+HammAli & Navai - Птичка (Премьера трека)	HammAli & Navai	Птичка		
+Artik & Asti - Девочка танцуй (Official Video)	Artik & Asti	Девочка танцуй		
+Клава Кока, NILETTO - Краш (Премьера клипа)	Клава Кока, NILETTO	Краш		
+Дима Билан - Невозможное возможно | Official Music Video	Дима Билан	Невозможное возможно		
+Шаман - Я русский	Шаман	Я русский		
+Король и Шут - Кукла колдуна (Remastered 2021) HD	Король и Шут	Кукла колдуна		
+Скриптонит - Вечеринка (feat. Andy Panda)	Скриптонит	Вечеринка		Andy Panda
+Океан Ельзи - Обійми (official video)	Океан Ельзи	Обійми		
+Go_A - SHUM (Ukraine) Eurovision 2021	Go_A	SHUM		
+Kalush Orchestra - Stefania (Official Video Eurovision 2022)	Kalush Orchestra	Stefania		
+02. Земфира - Ариведерчи.mp3	Земфира	Ариведерчи		
+07_Splin_-_Orbit_bez_sahara.mp3	Splin	Orbit bez sahara		
+Ленинград - WWW (zaycev.net).mp3	Ленинград	WWW		
+Би-2 - Варвара [www.lightaudio.ru].mp3	Би-2	Варвара		
+muzmo.ru_Linkin_Park_-_In_The_End.mp3	Linkin Park	In The End		
+Linkin Park - In The End [Mellen Gi Remix].mp3	Linkin Park	In The End	Mellen Gi Remix	
+Daft Punk - One More Time (Radio Edit).flac	Daft Punk	One More Time	Radio Edit	
+Eric Prydz - Call On Me (Original Mix).mp3	Eric Prydz	Call On Me		
+Moby - Natural Blues (Remastered 2018).flac	Moby	Natural Blues		
+Portishead - Glory Box (Live Roseland NYC).mp3	Portishead	Glory Box	Live Roseland NYC	
+Chris Isaak - Wicked Game (Official Music Video) [HD Remaster]	Chris Isaak	Wicked Game		
+Snap! - Rhythm Is A Dancer	Snap!	Rhythm Is A Dancer		
+Wham! - Last Christmas (Official Video)	Wham!	Last Christmas		
+Mariah Carey - All I Want for Christmas Is You (Make My Wish Come True Edition)	Mariah Carey	All I Want for Christmas Is You (Make My Wish Come True Edition)		
+Sade - Smooth Operator - Official - 1984	Sade	Smooth Operator		
+Deep Purple - Smoke on the Water (Live in Montreux 2006)	Deep Purple	Smoke on the Water	Live in Montreux 2006	
+Smoke on the Water by Deep Purple	Deep Purple	Smoke on the Water		
+Hotel California - song and lyrics by Eagles | Spotify	Eagles	Hotel California		
+I used Shazam to discover Africa by TOTO.	TOTO	Africa		
+Африка — Toto	Африка	Toto		
+"Yesterday" — The Beatles	The Beatles	Yesterday		
+The Beatles 'Yesterday'	The Beatles	Yesterday		
+Nirvana: Come As You Are	Nirvana	Come As You Are		
+the beatles - let it be	the beatles	let it be		
+LET IT BE - THE BEATLES (lyrics)	LET IT BE	THE BEATLES		
+Anything by Nobody - Song	Anything by Nobody	Song		
+Lofi Hip Hop Radio 📚 beats to relax/study to		Lofi Hip Hop Radio beats to relax/study to		
+Bohemian Rhapsody		Bohemian Rhapsody		
+Imagine Dragons Believer		Imagine Dragons Believer		
+Ella Fitzgerald & Louis Armstrong - Dream a Little Dream of Me	Ella Fitzgerald & Louis Armstrong	Dream a Little Dream of Me		
+Frank Sinatra - Fly Me To The Moon (2008 Remastered)	Frank Sinatra	Fly Me To The Moon		
+Louis Armstrong - What A Wonderful World (Official Video) ★ HQ	Louis Armstrong	What A Wonderful World		
